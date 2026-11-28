@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { LogIn, Lock, Mail, Pickaxe } from 'lucide-react';
 import { errorMessage } from '../api';
 import { Button } from '../components/ui';
+import { ThemeToggle } from '../components/ThemeToggle';
 import { useAuth } from '../state/Auth';
 
 export function Login() {
@@ -25,6 +26,7 @@ export function Login() {
 
   return (
     <div className="login">
+      <div className="login-theme"><ThemeToggle /></div>
       <form className="login-card" onSubmit={submit}>
         <div className="brand" style={{ justifyContent: 'center', fontSize: 40 }}>
           <span className="brand-mark" style={{ width: 52, height: 52 }}>

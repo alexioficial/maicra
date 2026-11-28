@@ -25,6 +25,7 @@ import { cx } from '../format';
 import { isModLoader, isPluginServer } from '../software';
 import { useAuth } from '../state/Auth';
 import { statusLook, useServer } from '../state/Server';
+import { ThemeToggle } from './ThemeToggle';
 
 const NAV = [
   { to: '/', label: 'Server', icon: Power, end: true },
@@ -81,6 +82,7 @@ export function Layout() {
         </NavLink>
         <div className="topbar-right">
           {state.status === 'in' ? <span className="topbar-user">{state.email}</span> : null}
+          <ThemeToggle />
           <button type="button" className="btn btn-dark btn-sm" onClick={() => void logout()}>
             <LogOut size={16} />
             Logout
@@ -89,7 +91,7 @@ export function Layout() {
       </header>
 
       <div className={cx('shell', collapsed && 'collapsed')}>
-        <aside className="sidebar" style={{ '--status-color': look.color } as CSSProperties}>
+        <aside className="sidebar" style={{ '--status-color': look.color, '--status-fg': look.foreground } as CSSProperties}>
           <div className="sidebar-server">
             <div className="sidebar-server-text">
               <div className="sidebar-server-name">Minecraft server</div>

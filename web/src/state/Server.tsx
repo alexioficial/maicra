@@ -28,10 +28,10 @@ export const STATUS_COLOR: Record<ServerStatus, string> = {
 };
 
 /** A sleeping server is online for the API, but it is shown on its own so the user can tell. */
-export function statusLook(snapshot: ServerSnapshot | null): { label: string; color: string } {
-  if (snapshot?.sleeping) return { label: 'Sleeping', color: 'var(--main)' };
+export function statusLook(snapshot: ServerSnapshot | null): { label: string; color: string; foreground: string } {
+  if (snapshot?.sleeping) return { label: 'Sleeping', color: 'var(--main)', foreground: 'var(--on-main)' };
   const status = snapshot?.status ?? 'offline';
-  return { label: STATUS_LABEL[status], color: STATUS_COLOR[status] };
+  return { label: STATUS_LABEL[status], color: STATUS_COLOR[status], foreground: '#fff' };
 }
 
 /** Keeps one WebSocket open that streams the server status and console lines. */
