@@ -176,7 +176,9 @@ export function ServerPage() {
           <InfoTile icon={<Users size={18} />} label="Players">
             {snapshot.players ? `${snapshot.players.online} / ${snapshot.players.max}` : '…'}
             <div className="info-tile-sub">
-              {snapshot.players && snapshot.players.names.length > 0 ? snapshot.players.names.join(', ') : 'Nobody is online'}
+              {snapshot.players && snapshot.players.names.length > 0
+                ? snapshot.players.names.join(', ')
+                : snapshot.players && snapshot.players.online > 0 ? 'Player names are unavailable' : 'Nobody is online'}
             </div>
           </InfoTile>
         ) : null}

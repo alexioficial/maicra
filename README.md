@@ -31,7 +31,8 @@ Browser ──HTTPS──> Maicra panel (Fastify + React) ──/var/run/docker.
 ```
 
 - The panel creates one Minecraft container from the `itzg/minecraft-server` image and starts, stops and watches it through the Docker API.
-- Console commands, player counts and graceful shutdown use the `rcon-cli` tool inside the Minecraft container. The RCON port is never published.
+- Console commands, player counts and graceful shutdown use the `rcon-cli` tool inside the Minecraft container. The RCON port is never published. With Sleep when empty enabled, automatic player checks use `mc-monitor` over loopback instead: RCON can wake Java if a check overlaps with the pause. Names then come from the server's status sample, which may omit some players.
+- Autopause also wakes for incoming connections such as Minecraft's multiplayer list pings, even if nobody joins. It sleeps again after two minutes without a join. A "Can't keep up" warning after waking can reflect the time Java spent frozen; the warning itself does not wake the server.
 - Panel settings are kept in `/data/.maicra/state.json`. That folder is hidden from the Files page.
 - The Minecraft container uses `restart: unless-stopped`. It comes back after a crash or a VPS reboot, and stays stopped after you press Stop.
 - Options write straight to `server.properties`, and the panel does not pass property variables to the image, so your changes are not overwritten on start. The one exception is `max-tick-time`, which is set to `-1` while Sleep when empty is on: otherwise the watchdog would kill the server right after it wakes.

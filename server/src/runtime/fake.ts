@@ -241,6 +241,13 @@ export class FakeRuntime implements Runtime {
 
   async exec(command: string[]): Promise<ExecResult> {
     if (!this.running) return { exitCode: 1, output: 'Server is not running' };
+    // Local status checks do not trigger knockd or the daemon's rcon-client wake rule.
+    if (command[0] === 'mc-monitor') {
+      if (this.paused) return { exitCode: 1, output: 'Server is sleeping' };
+      return { exitCode: 0, output: JSON.stringify({
+        server_info: { players: { online: 0, max: 20, Sample: null } },
+      }) };
+    }
     // The image wakes a frozen server when it sees an rcon client waiting, a few seconds later.
     if (this.paused) await this.wake();
     const input = command.slice(1).join(' ').trim();

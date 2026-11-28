@@ -4,6 +4,7 @@ import type { Config } from './config.js';
 import { ApiError } from './errors.js';
 import { wipeServerFiles } from './files.js';
 import { computeLimits, describeMemory, MEMORY_STEP_MB, toMemoryArg, type MemoryLimits } from './memory.js';
+import { monitorCommand, parseMonitorPlayers } from './runtime/monitor.js';
 import type { ContainerInfo, LogHandle, Runtime, RuntimeSpec } from './runtime/types.js';
 import { DEFAULT_SLEEP_AFTER_MINUTES, newRconPassword, type StateStore } from './state.js';
 import {
@@ -360,11 +361,18 @@ export class ServerManager extends EventEmitter {
   }
 
   private async pollPlayers(): Promise<void> {
-    // The image wakes a sleeping server whenever an rcon client is waiting, so asking would wake it.
     if (this.status !== 'online' || this.sleeping) return;
     try {
-      const result = await this.runtime.exec(['rcon-cli', 'list']);
-      const parsed = result.exitCode === 0 ? parsePlayerList(result.output) : null;
+      const state = this.store.get();
+      // Java can freeze between the last status tick and this call. Even a fresh marker check
+      // would race with pause.sh, and an rcon client would wake it. A status ping on loopback
+      // does not reach knockd on eth0 and simply times out if Java freezes during the request.
+      const command = state.sleepWhenEmpty
+        ? monitorCommand(state.software.version)
+        : ['rcon-cli', 'list'];
+      const result = await this.runtime.exec(command);
+      const parsed = result.exitCode !== 0 ? null
+        : state.sleepWhenEmpty ? parseMonitorPlayers(result.output) : parsePlayerList(result.output);
       if (parsed) {
         this.players = parsed;
         this.publish();
