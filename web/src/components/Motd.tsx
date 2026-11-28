@@ -96,7 +96,7 @@ export function MotdEditor({ title, initial, maxLines, onSave, onClose }: MotdEd
       <div className="mc-card" style={{ padding: 14 }}>
         <Motd text={value} />
       </div>
-      <p style={{ color: 'var(--text-muted)', fontSize: 14 }}>
+      <p style={{ color: 'var(--gray-500)', fontSize: 14 }}>
         Tip: you can also type <b>&amp;a</b>, <b>&amp;c</b> and so on instead of using the buttons.
       </p>
       <div className="modal-actions">

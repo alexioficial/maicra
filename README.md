@@ -6,7 +6,6 @@ Unlike Aternos, the server does not shut down by itself when nobody is playing. 
 
 ## Features
 
-- Light and dark themes with Widube's yellow accent. The theme follows your system until you choose one with the switch in the top bar or on the login page, then remembers your choice in the browser
 - Start, stop and restart, with live status (Offline, Starting, Online, Stopping), players, RAM and uptime
 - Minecraft EULA prompt on the first start
 - Live console with command input, and the latest log with download

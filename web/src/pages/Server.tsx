@@ -69,7 +69,7 @@ export function ServerPage() {
       : 'The server stays on until you stop it';
 
   return (
-    <div className="stack" style={{ '--status-color': reinstalling ? 'var(--warn)' : look.color, '--status-fg': reinstalling ? '#fff' : look.foreground } as CSSProperties}>
+    <div className="stack" style={{ '--status-color': reinstalling ? 'var(--warn)' : look.color } as CSSProperties}>
       <div>
         <div className="host-card">
           <div className="host-name">{snapshot.address}</div>
@@ -239,7 +239,7 @@ export function ServerPage() {
               Copy
             </Button>
           </div>
-          <p style={{ color: 'var(--text-muted)' }}>
+          <p style={{ color: 'var(--gray-500)' }}>
             <Globe size={14} style={{ verticalAlign: '-2px' }} /> Use Minecraft {snapshot.software.version} or a version the server software supports.
           </p>
         </Modal>

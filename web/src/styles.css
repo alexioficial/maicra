@@ -1,32 +1,24 @@
-/* Widube's brand palette, with the existing panel layout and typography. */
+/* Design tokens follow the palette and font of the Aternos panel. */
 :root {
   color-scheme: light;
   --font-main: 'Play', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-mono: 'Roboto Mono', ui-monospace, 'Cascadia Mono', Consolas, monospace;
 
-  --canvas: #f1f2ec;
-  --surface: #fff;
-  --surface-muted: #e8e9e1;
-  --surface-hover: #d4d6cd;
-  --text: #20211d;
-  --text-muted: #5d6058;
-  --border: #d4d6cd;
-  --main: #fcd830;
-  --main-text: #776000;
-  --on-main: #090a08;
-  --focus: #776000;
-  --success: #216b43;
-  --success-text: #216b43;
-  --warn: #99501f;
-  --warn-text: #99501f;
-  --danger: #b6403a;
-  --code-bg: #fff;
-  --code-text: #20211d;
-  --code-muted: #5d6058;
-  --code-warn: #925000;
-  --code-error: #b6403a;
-  --code-command: #776000;
-  --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%2320211d' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  --gray-50: #f0f0f0;
+  --gray-100: #e6e6e6;
+  --gray-200: #dddddd;
+  --gray-300: #a4a4a4;
+  --gray-500: #47535d;
+  --gray-600: #40505c;
+  --gray-700: #3b4955;
+  --gray-800: #2d3943;
+  --gray-900: #28333c;
+  --gray-950: #161c21;
+
+  --main: #2b87d3;
+  --success: #1fd78d;
+  --warn: #eb7b59;
+  --danger: #f62451;
   --main-dark: color-mix(in srgb, var(--main) 80%, #000);
   --success-dark: color-mix(in srgb, var(--success) 80%, #000);
   --warn-dark: color-mix(in srgb, var(--warn) 80%, #000);
@@ -36,28 +28,6 @@
   --topbar-h: 64px;
   --sidebar-w: 240px;
   --sidebar-w-collapsed: 64px;
-}
-
-:root[data-theme='dark'] {
-  color-scheme: dark;
-  --canvas: #090a08;
-  --surface: #20211d;
-  --surface-muted: #171814;
-  --surface-hover: #30312c;
-  --text: #f1f2ec;
-  --text-muted: #a9aba2;
-  --border: #45473e;
-  --main-text: #fcd830;
-  --focus: #fcd830;
-  --success-text: #66d598;
-  --warn-text: #f1ad8d;
-  --code-bg: #171814;
-  --code-text: #f1f2ec;
-  --code-muted: #a9aba2;
-  --code-warn: #f2c94c;
-  --code-error: #ff8b86;
-  --code-command: #fcd830;
-  --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23f1f2ec' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
 }
 
 *,
@@ -74,13 +44,12 @@ body,
 
 body {
   margin: 0;
-  background: var(--canvas);
-  color: var(--text);
+  background: var(--gray-50);
+  color: var(--gray-800);
   font-family: var(--font-main);
   font-size: 16px;
   line-height: 1.4;
   -webkit-font-smoothing: antialiased;
-  scrollbar-color: var(--border) var(--canvas);
 }
 
 h1,
@@ -91,7 +60,7 @@ p {
 }
 
 a {
-  color: var(--main-text);
+  color: var(--main);
 }
 
 button,
@@ -99,17 +68,15 @@ input,
 select,
 textarea {
   font: inherit;
-  caret-color: var(--main-text);
 }
 
 :focus-visible {
-  outline: 3px solid var(--focus);
+  outline: 3px solid color-mix(in srgb, var(--main) 70%, #fff);
   outline-offset: 2px;
 }
 
 ::selection {
-  background: var(--main);
-  color: var(--on-main);
+  background: color-mix(in srgb, var(--main) 35%, transparent);
 }
 
 /* ---------- Buttons ---------- */
@@ -123,7 +90,7 @@ textarea {
   border-radius: var(--radius);
   padding: 8px 14px;
   background: var(--btn-bg, var(--main));
-  color: var(--btn-fg, var(--on-main));
+  color: var(--btn-fg, #fff);
   font: 700 15px/1 var(--font-main);
   text-decoration: none;
   white-space: nowrap;
@@ -153,23 +120,19 @@ textarea {
 }
 .btn-green {
   --btn-bg: var(--success);
-  --btn-fg: #fff;
 }
 .btn-red {
   --btn-bg: var(--danger);
-  --btn-fg: #fff;
 }
 .btn-orange {
   --btn-bg: var(--warn);
-  --btn-fg: #fff;
 }
 .btn-dark {
-  --btn-bg: var(--surface-hover);
-  --btn-fg: var(--text);
+  --btn-bg: var(--gray-800);
 }
 .btn-light {
-  --btn-bg: var(--surface-muted);
-  --btn-fg: var(--text);
+  --btn-bg: var(--gray-50);
+  --btn-fg: var(--gray-800);
 }
 .btn-sm {
   padding: 5px 10px;
@@ -200,8 +163,8 @@ textarea {
   justify-content: space-between;
   height: var(--topbar-h);
   padding: 0 20px;
-  background: var(--surface);
-  color: var(--text);
+  background: var(--gray-800);
+  color: var(--gray-50);
   flex: none;
 }
 
@@ -209,7 +172,7 @@ textarea {
   display: inline-flex;
   align-items: center;
   gap: 12px;
-  color: var(--text);
+  color: var(--gray-50);
   font-size: 30px;
   font-weight: 700;
   letter-spacing: 0.04em;
@@ -223,7 +186,7 @@ textarea {
   height: 38px;
   border-radius: var(--radius);
   background: var(--main);
-  color: var(--on-main);
+  color: #fff;
 }
 
 .topbar-right {
@@ -233,12 +196,8 @@ textarea {
   font-size: 15px;
 }
 
-.theme-toggle {
-  min-height: 36px;
-}
-
 .topbar-user {
-  color: var(--text-muted);
+  color: var(--gray-300);
 }
 
 .shell {
@@ -252,8 +211,8 @@ textarea {
   flex-direction: column;
   width: var(--sidebar-w);
   flex: none;
-  background: var(--surface);
-  color: var(--text);
+  background: var(--gray-800);
+  color: var(--gray-50);
   transition: width 0.15s;
 }
 
@@ -264,7 +223,7 @@ textarea {
   gap: 8px;
   min-height: 62px;
   padding: 10px 16px;
-  background: var(--surface-muted);
+  background: var(--gray-900);
   border-left: 5px solid var(--status-color, var(--danger));
 }
 
@@ -282,7 +241,7 @@ textarea {
 
 .sidebar-server-sub {
   overflow: hidden;
-  color: var(--text-muted);
+  color: var(--gray-300);
   font-size: 12px;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -296,7 +255,7 @@ textarea {
   height: 26px;
   border-radius: 50%;
   background: var(--status-color, var(--danger));
-  color: var(--status-fg, #fff);
+  color: #fff;
 }
 
 .nav {
@@ -311,18 +270,17 @@ textarea {
   gap: 14px;
   height: 44px;
   padding: 0 16px;
-  color: var(--text);
+  color: var(--gray-50);
   font-size: 17px;
   text-decoration: none;
 }
 
 .nav-item:hover {
-  background: var(--surface-hover);
+  background: var(--gray-700);
 }
 
 .nav-item.active {
-  background: var(--main);
-  color: var(--on-main);
+  background: var(--gray-500);
 }
 
 .nav-item svg {
@@ -357,12 +315,12 @@ textarea {
   border: 0;
   border-radius: var(--radius);
   background: transparent;
-  color: var(--text);
+  color: var(--gray-50);
   cursor: pointer;
 }
 
 .icon-btn:hover {
-  background: var(--surface-hover);
+  background: var(--gray-700);
 }
 
 .shell.collapsed .sidebar {
@@ -410,7 +368,7 @@ textarea {
 }
 
 .page-title {
-  color: var(--main-text);
+  color: var(--main);
   font-size: 34px;
   font-weight: 700;
 }
@@ -447,8 +405,8 @@ textarea {
 
 .card {
   border-radius: var(--radius);
-  background: var(--surface);
-  color: var(--text);
+  background: var(--gray-800);
+  color: var(--gray-50);
 }
 
 .card-head {
@@ -457,7 +415,7 @@ textarea {
   justify-content: space-between;
   gap: 12px;
   padding: 12px 16px;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
   font-size: 20px;
   font-weight: 700;
 }
@@ -485,14 +443,14 @@ textarea {
 
 .empty {
   padding: 18px 16px;
-  color: var(--text-muted);
+  color: var(--gray-300);
 }
 
 .hint {
   display: flex;
   align-items: flex-start;
   gap: 8px;
-  color: var(--text-muted);
+  color: var(--gray-500);
   font-size: 15px;
 }
 
@@ -505,8 +463,8 @@ textarea {
   display: inline-block;
   padding: 3px 8px;
   border-radius: var(--radius);
-  background: var(--border);
-  color: var(--text);
+  background: var(--gray-600);
+  color: var(--gray-50);
   font-size: 12px;
   font-weight: 700;
 }
@@ -529,7 +487,6 @@ textarea {
 }
 .tag-sleeping {
   --tag-bg: var(--main);
-  color: var(--on-main);
 }
 
 /* ---------- Server page ---------- */
@@ -541,8 +498,8 @@ textarea {
   gap: 10px;
   padding: 24px 16px 16px;
   border-radius: var(--radius) var(--radius) 0 0;
-  background: var(--surface);
-  color: var(--text);
+  background: var(--gray-800);
+  color: var(--gray-50);
   text-align: center;
 }
 
@@ -560,7 +517,7 @@ textarea {
   gap: 4px;
   padding: 14px 16px;
   background: var(--status-color, var(--danger));
-  color: var(--status-fg, #fff);
+  color: #fff;
 }
 
 .status-main {
@@ -577,7 +534,7 @@ textarea {
   width: 34px;
   height: 34px;
   border-radius: 50%;
-  background: var(--status-fg, #fff);
+  background: #fff;
   color: var(--status-color, var(--danger));
 }
 
@@ -613,7 +570,7 @@ textarea {
   gap: 8px;
   padding: 7px 16px 6px;
   background: var(--main);
-  color: var(--on-main);
+  color: #fff;
   font-size: 17px;
   font-weight: 700;
 }
@@ -625,8 +582,8 @@ textarea {
   gap: 12px;
   min-height: 54px;
   padding: 8px 12px 8px 16px;
-  background: var(--surface);
-  color: var(--text);
+  background: var(--gray-800);
+  color: #fff;
   font-size: 22px;
   font-weight: 700;
 }
@@ -638,7 +595,7 @@ textarea {
 
 .info-tile-sub {
   margin-top: 2px;
-  color: var(--text-muted);
+  color: var(--gray-300);
   font-size: 13px;
   font-weight: 400;
 }
@@ -648,7 +605,7 @@ textarea {
   height: 8px;
   margin-top: 6px;
   border-radius: 4px;
-  background: var(--border);
+  background: var(--gray-600);
   overflow: hidden;
 }
 
@@ -677,7 +634,7 @@ textarea {
   max-height: 90vh;
   overflow: auto;
   border-radius: var(--radius);
-  background: var(--surface-muted);
+  background: var(--gray-50);
   box-shadow: 0 20px 60px rgba(0, 0, 0, 0.45);
 }
 
@@ -688,7 +645,7 @@ textarea {
   gap: 12px;
   padding: 10px 14px;
   background: var(--modal-color, var(--success));
-  color: var(--modal-fg, #fff);
+  color: #fff;
   font-size: 20px;
   font-weight: 700;
 }
@@ -700,7 +657,7 @@ textarea {
   height: 28px;
   border: 0;
   border-radius: 50%;
-  background: var(--modal-fg, #fff);
+  background: rgba(255, 255, 255, 0.9);
   color: var(--modal-color, var(--success));
   cursor: pointer;
 }
@@ -720,7 +677,7 @@ textarea {
 }
 
 .modal-body .field-label {
-  color: var(--text);
+  color: var(--gray-800);
   font-size: 15px;
 }
 
@@ -741,8 +698,8 @@ textarea {
   min-width: 0;
   overflow-wrap: anywhere;
   padding: 10px 12px;
-  background: var(--surface);
-  color: var(--text);
+  background: var(--gray-800);
+  color: #fff;
   font: 700 18px var(--font-main);
 }
 
@@ -753,13 +710,13 @@ textarea {
   border: 0;
   border-radius: var(--radius);
   padding: 8px 10px;
-  background: var(--surface);
-  color: var(--text);
+  background: var(--gray-800);
+  color: #fff;
   font: 700 16px/1.2 var(--font-main);
 }
 
 .input::placeholder {
-  color: var(--text-muted);
+  color: var(--gray-300);
   font-weight: 400;
 }
 
@@ -768,14 +725,14 @@ textarea {
 }
 
 .input-light {
-  background: var(--surface-muted);
-  color: var(--text);
+  background: var(--gray-50);
+  color: var(--gray-800);
 }
 
 select.input {
   padding-right: 32px;
   appearance: none;
-  background-image: var(--select-arrow);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   background-position: right 10px center;
   background-repeat: no-repeat;
   cursor: pointer;
@@ -788,7 +745,7 @@ select.input {
 }
 
 .field-label {
-  color: var(--text);
+  color: var(--gray-50);
   font-size: 14px;
   font-weight: 700;
 }
@@ -802,7 +759,7 @@ select.input {
 .input-icon > svg {
   position: absolute;
   left: 12px;
-  color: var(--text);
+  color: var(--gray-800);
   pointer-events: none;
 }
 
@@ -820,7 +777,7 @@ select.input {
   padding: 3px;
   border: 0;
   border-radius: var(--radius);
-  background: var(--surface);
+  background: var(--gray-800);
   cursor: pointer;
 }
 
@@ -846,7 +803,7 @@ select.input {
 .stepper {
   display: flex;
   align-items: stretch;
-  background: var(--surface);
+  background: var(--gray-800);
   border-radius: var(--radius);
 }
 
@@ -865,33 +822,26 @@ select.input {
   flex: 1;
   width: 26px;
   border: 0;
-  background: var(--surface-hover);
-  color: var(--text);
+  background: var(--gray-700);
+  color: #fff;
   font-weight: 700;
   line-height: 1;
   cursor: pointer;
 }
 
 .stepper-buttons button:hover {
-  background: var(--surface-hover);
+  background: var(--gray-500);
 }
 
 /* ---------- Login ---------- */
 
 .login {
-  position: relative;
   display: grid;
   min-height: 100%;
   place-items: center;
   padding: 24px;
-  background: var(--canvas);
-  color: var(--text);
-}
-
-.login-theme {
-  position: absolute;
-  top: 20px;
-  right: 20px;
+  background: var(--gray-800);
+  color: var(--gray-50);
 }
 
 .login-card {
@@ -921,10 +871,10 @@ select.input {
   height: clamp(320px, 56vh, 640px);
   padding: 10px 14px;
   overflow: auto;
-  background: var(--code-bg);
-  color: var(--code-text);
+  background: #000;
+  color: #e6e6e6;
   font: 13px/1.55 var(--font-mono);
-  scrollbar-color: var(--border) var(--code-bg);
+  scrollbar-color: var(--gray-500) #000;
   scrollbar-width: thin;
 }
 
@@ -934,28 +884,28 @@ select.input {
 }
 
 .t-meta {
-  color: var(--code-muted);
+  color: #8a959d;
 }
 
 .t-warn {
-  color: var(--code-warn);
+  color: #f2c94c;
 }
 
 .t-error {
-  color: var(--code-error);
+  color: #ff6b81;
 }
 
 .t-cmd {
-  color: var(--code-command);
+  color: #6ec1ff;
   font-weight: 500;
 }
 
 .t-sys {
-  color: var(--warn-text);
+  color: var(--warn);
 }
 
 .terminal-empty {
-  color: var(--code-muted);
+  color: #8a959d;
 }
 
 .command-bar {
@@ -963,11 +913,11 @@ select.input {
   align-items: center;
   gap: 10px;
   padding: 10px 12px;
-  background: var(--surface-muted);
+  background: var(--gray-900);
 }
 
 .command-bar .prompt {
-  color: var(--success-text);
+  color: var(--success);
   font: 700 16px var(--font-mono);
 }
 
@@ -982,7 +932,7 @@ select.input {
 
 .section-title {
   margin: 4px 0 10px;
-  color: var(--main-text);
+  color: var(--main);
   font-size: 30px;
   font-weight: 700;
 }
@@ -1102,7 +1052,7 @@ select.input {
   gap: 10px;
   padding: 14px;
   border-radius: var(--radius);
-  background: var(--surface);
+  background: var(--gray-800);
 }
 
 .player-tab {
@@ -1114,7 +1064,7 @@ select.input {
   border: 0;
   border-radius: var(--radius);
   background: var(--main);
-  color: var(--on-main);
+  color: #fff;
   font-size: 20px;
   font-weight: 700;
   cursor: pointer;
@@ -1122,7 +1072,6 @@ select.input {
 
 .player-tab.danger {
   background: var(--danger);
-  color: #fff;
 }
 
 .player-tab:hover {
@@ -1130,7 +1079,7 @@ select.input {
 }
 
 .player-tab[aria-selected='true'] {
-  outline: 4px solid var(--text);
+  outline: 4px solid #fff;
   outline-offset: -4px;
 }
 
@@ -1139,9 +1088,9 @@ select.input {
   align-items: center;
   gap: 12px;
   padding: 10px 14px;
-  border-bottom: 1px solid var(--border);
-  background: var(--surface);
-  color: var(--text);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+  background: var(--gray-800);
+  color: #fff;
 }
 
 .row-grow {
@@ -1153,7 +1102,7 @@ select.input {
 }
 
 .row-sub {
-  color: var(--text-muted);
+  color: var(--gray-300);
   font-size: 13px;
   font-weight: 400;
 }
@@ -1162,12 +1111,12 @@ select.input {
   display: flex;
   gap: 10px;
   padding: 12px 14px;
-  background: var(--surface-muted);
+  background: var(--gray-900);
 }
 
 .add-row .input {
   flex: 1;
-  background: var(--surface-hover);
+  background: var(--gray-700);
 }
 
 /* ---------- Files ---------- */
@@ -1179,8 +1128,8 @@ select.input {
   gap: 6px;
   padding: 12px 14px;
   border-radius: var(--radius);
-  background: var(--surface);
-  color: var(--text);
+  background: var(--gray-800);
+  color: #fff;
   font-weight: 700;
 }
 
@@ -1191,8 +1140,8 @@ select.input {
   padding: 6px 10px;
   border: 0;
   border-radius: var(--radius);
-  background: var(--surface-muted);
-  color: var(--text);
+  background: var(--gray-50);
+  color: var(--gray-800);
   font-size: 15px;
   font-weight: 700;
   cursor: pointer;
@@ -1203,7 +1152,7 @@ select.input {
 }
 
 .crumb-sep {
-  color: var(--text-muted);
+  color: var(--gray-300);
 }
 
 .toolbar {
@@ -1231,7 +1180,7 @@ select.input {
   padding: 0;
   border: 0;
   background: transparent;
-  color: var(--text);
+  color: #fff;
   font-size: 17px;
   font-weight: 700;
   text-align: left;
@@ -1248,8 +1197,8 @@ select.input {
   min-height: 460px;
   padding: 12px 14px;
   border: 0;
-  background: var(--code-bg);
-  color: var(--code-text);
+  background: #000;
+  color: #e6e6e6;
   font: 13px/1.55 var(--font-mono);
   resize: vertical;
   tab-size: 2;
@@ -1262,7 +1211,7 @@ select.input {
 
 .progress {
   height: 6px;
-  background: var(--border);
+  background: var(--gray-600);
 }
 
 .progress > span {
@@ -1298,8 +1247,8 @@ select.input {
   gap: 12px;
   min-height: 52px;
   padding: 8px 10px 8px 12px;
-  background: var(--surface-muted);
-  color: var(--text);
+  background: var(--gray-50);
+  color: var(--gray-800);
   font-size: 19px;
   font-weight: 700;
 }
@@ -1331,8 +1280,8 @@ select.input {
   min-width: 0;
   padding-left: 10px;
   border-radius: var(--radius);
-  background: var(--surface);
-  color: var(--text);
+  background: var(--gray-800);
+  color: #fff;
 }
 
 .input-box .input {
@@ -1362,8 +1311,8 @@ select.input {
   width: 72px;
   height: 72px;
   border-radius: 50%;
-  background: var(--surface-muted);
-  color: var(--main-text);
+  background: var(--gray-50);
+  color: var(--main);
 }
 
 .mc-icon img {
@@ -1379,8 +1328,8 @@ select.input {
   display: grid;
   place-items: center;
   border: 0;
-  background: var(--surface-muted);
-  color: var(--text);
+  background: #fff;
+  color: var(--gray-800);
   cursor: pointer;
 }
 
@@ -1431,7 +1380,7 @@ select.input {
 }
 
 .mc-placeholder {
-  color: #a9aba2;
+  color: var(--gray-300);
   font: 400 16px var(--font-main);
 }
 
@@ -1468,7 +1417,7 @@ select.input {
   padding: 6px;
   border: 0;
   background: transparent;
-  color: var(--text);
+  color: var(--gray-800);
   cursor: pointer;
 }
 
@@ -1488,13 +1437,13 @@ select.input {
 
 .option-key {
   padding: 4px 12px;
-  background: var(--surface-muted);
-  color: var(--text-muted);
+  background: var(--gray-900);
+  color: var(--gray-300);
   font: 12px var(--font-mono);
 }
 
 .option-key b {
-  color: var(--text);
+  color: #fff;
   font-weight: 500;
 }
 
@@ -1515,12 +1464,12 @@ select.input {
 }
 
 .row-fields .field-label {
-  color: var(--text);
+  color: var(--gray-800);
   font-size: 18px;
 }
 
 .field-hint {
-  color: var(--text-muted);
+  color: var(--gray-500);
   font-size: 13px;
 }
 
@@ -1555,8 +1504,8 @@ select.input {
   padding: 12px 16px;
   border-left: 5px solid var(--toast-color, var(--success));
   border-radius: var(--radius);
-  background: var(--surface);
-  color: var(--text);
+  background: var(--gray-800);
+  color: #fff;
   font-weight: 700;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
 }
@@ -1578,7 +1527,7 @@ select.input {
   display: grid;
   min-height: 160px;
   place-items: center;
-  color: var(--text-muted);
+  color: var(--gray-500);
   font-size: 28px;
 }
 

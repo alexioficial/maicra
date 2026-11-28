@@ -72,7 +72,7 @@ export function Modal({ title, color = 'var(--success)', onClose, children }: Mo
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        style={{ '--modal-color': color, '--modal-fg': color === 'var(--main)' ? 'var(--on-main)' : '#fff' } as CSSProperties}
+        style={{ '--modal-color': color } as CSSProperties}
       >
         <div className="modal-head">
           <span id={titleId}>{title}</span>
@@ -125,7 +125,7 @@ export function Stepper({ value, onChange, label, min = 0, max = 1_000_000, icon
   const base = Number.isNaN(current) ? min : current;
   return (
     <div className="stepper">
-      {icon ? <span style={{ display: 'grid', placeItems: 'center', paddingLeft: 10, color: 'var(--text)' }}>{icon}</span> : null}
+      {icon ? <span style={{ display: 'grid', placeItems: 'center', paddingLeft: 10, color: '#fff' }}>{icon}</span> : null}
       <input
         className="input"
         type="text"
@@ -154,7 +154,7 @@ interface InfoTileProps {
   action?: ReactNode;
 }
 
-/** An accent label tab on top of a surface, as used for Address, Software and Version. */
+/** A blue label tab on top of a dark box, as used for Address, Software and Version. */
 export function InfoTile({ icon, label, children, action }: InfoTileProps) {
   return (
     <div>
