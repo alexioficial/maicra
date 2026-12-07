@@ -1,6 +1,6 @@
 # Maicra
 
-A self-hosted control panel for one Minecraft: Java Edition server, with an interface inspired by the Aternos panel. You run it on your own VPS (for example with Coolify), sign in with one email and password, and manage the server from the browser.
+A self-hosted control panel for one Minecraft: Java Edition server, with an interface inspired by the Aternos panel. You run it on your own VPS (for example with Coolify), sign in with a one-time code sent to your email, and manage the server from the browser.
 
 Unlike Aternos, the server does not shut down by itself when nobody is playing. Once you start it, it stays on until you press Stop. If you want, it can sleep while nobody is online instead (see below), which freezes it without stopping it.
 
@@ -42,11 +42,11 @@ You need Node.js 22 or newer.
 
 ```bash
 npm install
-cp .env.example .env      # then edit it. Set RUNTIME=fake to simulate a server without Docker.
+cp .env.example .env      # then set RUNTIME=fake, LOGIN_EMAIL_MODE=console and DATA_DIR=./dev-data
 npm run dev               # panel on http://localhost:5173, API on http://localhost:3000
 ```
 
-`RUNTIME=fake` starts a pretend server that prints realistic log lines, so you can work on the interface without Docker or a Minecraft download.
+`RUNTIME=fake` starts a pretend server that prints realistic log lines, so you can work on the interface without Docker or a Minecraft download. With `LOGIN_EMAIL_MODE=console`, sign in with the configured `ADMIN_EMAIL` and read the verification code in the API terminal. This mode binds the API to `127.0.0.1` and requires the fake runtime.
 
 Useful commands: `npm test --workspace server`, `npm run typecheck`, `npm run build`.
 
@@ -54,20 +54,29 @@ Useful commands: `npm test --workspace server`, `npm run typecheck`, `npm run bu
 
 1. Push this repository to GitHub or GitLab.
 2. In Coolify create a new resource from the repository and choose the **Docker Compose** build pack. Use `docker-compose.yml` from the root.
-3. Set these environment variables: `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `SESSION_SECRET` (generate it with `openssl rand -hex 32`) and `MC_PUBLIC_ADDRESS` (the address players will use, for example `mc.example.com`). Optional: `MC_PORT`, `MC_MEMORY`, `TZ`.
+3. Set `ADMIN_EMAIL`, `SESSION_SECRET` (generate it with `openssl rand -hex 32`), `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`, `EMAIL_FROM_ADDRESS` and `MC_PUBLIC_ADDRESS` in the runtime environment. `MC_PORT`, `MC_MEMORY` and `TZ` are optional.
 4. Give the `maicra` service a domain, for example `https://panel.example.com`, and set its port to `3000`. Coolify takes care of HTTPS.
 5. Open port `25565` (or your `MC_PORT`) in the VPS firewall. Players connect to it directly, not through the panel domain.
 6. Deploy, sign in, press Start and accept the EULA. The first start downloads the Minecraft image, which takes a few minutes.
 
 If another Minecraft server on the same VPS already uses port 25565, set `MC_PORT` to a different port or stop the other server first.
 
+### Configure email sign-in
+
+Enable [Cloudflare Email Sending](https://developers.cloudflare.com/email-service/get-started/send-emails/) on the sender's domain. Use an API token with the account's **Email Sending Write** permission. If your Cloudflare plan limits sending to verified destinations, verify `ADMIN_EMAIL` in Cloudflare.
+
+For an existing deployment, add the Cloudflare variables and sender address before deploying this version. Remove `ADMIN_PASSWORD` from the runtime environment. Existing sessions will need to sign in again.
+
 ### Environment variables
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
-| `ADMIN_EMAIL` | required | Email used to sign in |
-| `ADMIN_PASSWORD` | required | Password, at least 8 characters |
-| `SESSION_SECRET` | required | Signs the session cookie, at least 32 characters. Changing it, the email or the password signs everyone out |
+| `ADMIN_EMAIL` | required | The only email address allowed to sign in |
+| `SESSION_SECRET` | required | Signs the session cookie, at least 32 characters. Changing it or the admin email signs everyone out |
+| `CLOUDFLARE_ACCOUNT_ID` | required with Cloudflare | Account with Email Sending enabled |
+| `CLOUDFLARE_API_TOKEN` | required with Cloudflare | Token with permission to send email on the account |
+| `EMAIL_FROM_ADDRESS` | required with Cloudflare | Sender address on a domain onboarded to Cloudflare Email Sending |
+| `LOGIN_EMAIL_MODE` | `cloudflare` | `console` prints verification codes to the local fake runtime terminal |
 | `MC_PUBLIC_ADDRESS` | `localhost` | Address shown in the panel for players to connect |
 | `MC_PORT` | `25565` | Host port published for Minecraft |
 | `MC_MEMORY` | `2G` | Starting Java heap size for a new install, for example `4G` or `1536M`. After that, change it on the Options page |
@@ -84,7 +93,7 @@ If another Minecraft server on the same VPS already uses port 25565, set `MC_POR
 
 ## Security notes
 
-- Mounting `/var/run/docker.sock` gives the panel full control of Docker on the host. That is equivalent to root access, so anyone who can sign in to the panel can control the VPS. Use a long password, keep the panel on HTTPS and do not share the login.
-- Login attempts are limited to 10 per minute per address. Sessions are signed, HttpOnly cookies, and requests from other websites are rejected.
+- Mounting `/var/run/docker.sock` gives the panel full control of Docker on the host. That is equivalent to root access, so protect the administrator's mailbox and use HTTPS for the panel.
+- Sign-in codes expire after 10 minutes, work once in the requesting browser, and allow up to five guesses. Maicra limits requests by IP and sends at most one code per minute and six per hour for the admin email. Sessions use signed HttpOnly cookies, and the API rejects requests from other websites.
 - The file manager cannot leave the Minecraft data folder, including through symbolic links.
 - Plugins and mods run inside the Minecraft container with the access of that container only. They cannot reach the Docker socket.

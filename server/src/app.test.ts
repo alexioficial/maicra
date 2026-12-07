@@ -3,6 +3,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { after, before, describe, test } from 'node:test';
+import { setImmediate } from 'node:timers/promises';
 import { buildApp } from './app.js';
 import { loadConfig } from './config.js';
 import { FileService } from './files.js';
@@ -24,7 +25,6 @@ class StubVersions extends VersionService {
   }
 }
 
-const PASSWORD = 'correct-horse-battery';
 process.env.LOG_LEVEL = 'silent';
 
 describe('panel api', () => {
@@ -33,6 +33,7 @@ describe('panel api', () => {
   let manager: Awaited<ReturnType<typeof buildApp>>['manager'];
   let runtime: FakeRuntime;
   let cookie = '';
+  const emails: Array<{ to: string; text: string; html: string }> = [];
 
   const call = (method: 'GET' | 'POST' | 'PUT' | 'DELETE', url: string, payload?: unknown) =>
     app.inject({ method, url, payload: payload as object | undefined, cookies: cookie ? { maicra_session: cookie } : {} });
@@ -61,14 +62,28 @@ describe('panel api', () => {
     dataDir = await fs.mkdtemp(path.join(os.tmpdir(), 'maicra-test-'));
     const config = loadConfig({
       ADMIN_EMAIL: 'owner@example.com',
-      ADMIN_PASSWORD: PASSWORD,
       SESSION_SECRET: 'x'.repeat(40),
+      CLOUDFLARE_ACCOUNT_ID: 'a'.repeat(32),
+      CLOUDFLARE_API_TOKEN: 'test-mail-token',
+      EMAIL_FROM_ADDRESS: 'no-reply@example.com',
       DATA_DIR: dataDir,
       RUNTIME: 'fake',
       LOG_LEVEL: 'silent',
     } as NodeJS.ProcessEnv);
     runtime = new FakeRuntime(dataDir);
-    ({ app, manager } = await buildApp(config, { versions: new StubVersions(), runtime }));
+    ({ app, manager } = await buildApp(config, {
+      versions: new StubVersions(),
+      runtime,
+      emailFetch: async (url, request) => {
+        assert.equal(url, `https://api.cloudflare.com/client/v4/accounts/${'a'.repeat(32)}/email/sending/send`);
+        assert.equal(request?.method, 'POST');
+        assert.equal(new Headers(request?.headers).get('authorization'), 'Bearer test-mail-token');
+        const email = JSON.parse(String(request?.body));
+        assert.deepEqual(email.from, { address: 'no-reply@example.com', name: 'Maicra' });
+        emails.push(email);
+        return Response.json({ success: true, result: { queued: [email.to] } });
+      },
+    }));
     await manager.init();
   });
 
@@ -89,17 +104,40 @@ describe('panel api', () => {
     assert.deepEqual(response.json(), { ok: true });
   });
 
-  test('rejects a wrong password and accepts the right one', async () => {
-    const bad = await call('POST', '/api/auth/login', { email: 'owner@example.com', password: 'nope' });
-    assert.equal(bad.statusCode, 401);
+  test('only sends to the configured email and starts a session after single-use verification', async () => {
+    const other = await call('POST', '/api/auth/request-code', { email: 'other@example.com' });
+    assert.equal(other.statusCode, 202);
+    await setImmediate();
+    assert.equal(emails.length, 0);
 
-    const good = await call('POST', '/api/auth/login', { email: 'OWNER@example.com', password: PASSWORD });
+    const requested = await call('POST', '/api/auth/request-code', { email: ' OWNER@example.com ' });
+    assert.equal(requested.statusCode, 202);
+    assert.deepEqual(requested.json(), other.json());
+    const challenge = requested.cookies.find((c) => c.name === 'maicra_login_challenge');
+    assert.ok(challenge?.httpOnly);
+    assert.equal(requested.cookies.some((c) => c.name === 'maicra_session'), false);
+    assert.equal((await call('GET', '/api/auth/me')).statusCode, 401);
+    await setImmediate();
+    assert.equal(emails.length, 1);
+    assert.equal(emails[0]?.to, 'owner@example.com');
+    const code = emails[0]?.text.match(/\b\d{8}\b/)?.[0];
+    assert.ok(code);
+    assert.ok(emails[0]?.html.includes(code));
+    assert.equal((await call('POST', '/api/auth/verify-code', { code })).statusCode, 401);
+
+    const verify = (code: string) => app.inject({
+      method: 'POST', url: '/api/auth/verify-code', payload: { code }, cookies: { [challenge.name]: challenge.value },
+    });
+    const incorrect = code === '00000000' ? '00000001' : '00000000';
+    assert.equal((await verify(incorrect)).statusCode, 401);
+    const good = await verify(code);
     assert.equal(good.statusCode, 200);
     const setCookie = good.cookies.find((c) => c.name === 'maicra_session');
     assert.ok(setCookie, 'session cookie is set');
     assert.equal(setCookie.httpOnly, true);
     cookie = setCookie.value;
 
+    assert.equal((await verify(code)).statusCode, 401);
     assert.equal((await call('GET', '/api/auth/me')).json().email, 'owner@example.com');
   });
 

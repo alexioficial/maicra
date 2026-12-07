@@ -6,7 +6,7 @@ type AuthState = { status: 'loading' } | { status: 'out' } | { status: 'in'; ema
 
 interface AuthApi {
   state: AuthState;
-  login(email: string, password: string): Promise<void>;
+  verifyCode(code: string): Promise<void>;
   logout(): Promise<void>;
 }
 
@@ -24,8 +24,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => onUnauthorized(null);
   }, []);
 
-  const login = useCallback(async (email: string, password: string) => {
-    const me = await api.post<AuthMe>('/api/auth/login', { email, password });
+  const verifyCode = useCallback(async (code: string) => {
+    const me = await api.post<AuthMe>('/api/auth/verify-code', { code });
     setState({ status: 'in', email: me.email });
   }, []);
 
@@ -34,7 +34,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setState({ status: 'out' });
   }, []);
 
-  const value = useMemo(() => ({ state, login, logout }), [state, login, logout]);
+  const value = useMemo(() => ({ state, verifyCode, logout }), [state, verifyCode, logout]);
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 

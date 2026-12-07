@@ -12,6 +12,7 @@ import { ZodError } from 'zod';
 import { Auth, SESSION_COOKIE } from './auth.js';
 import { loadConfig, type Config } from './config.js';
 import type { AppContext } from './context.js';
+import { sendLoginCode } from './email.js';
 import { ApiError } from './errors.js';
 import { FileService } from './files.js';
 import { ServerManager } from './manager.js';
@@ -27,13 +28,13 @@ import type { Runtime } from './runtime/types.js';
 import { StateStore } from './state.js';
 import { VersionService } from './versions.js';
 
-const PUBLIC_API_PATHS = new Set(['/api/auth/login', '/api/auth/logout', '/api/health']);
+const PUBLIC_API_PATHS = new Set(['/api/auth/request-code', '/api/auth/verify-code', '/api/auth/logout', '/api/health']);
 
 function createRuntime(config: Config): Runtime {
   return config.runtime === 'fake' ? new FakeRuntime(config.dataDir) : new DockerRuntime(config);
 }
 
-export async function buildApp(config: Config, deps: { versions?: VersionService; runtime?: Runtime } = {}) {
+export async function buildApp(config: Config, deps: { versions?: VersionService; runtime?: Runtime; emailFetch?: typeof fetch } = {}) {
   const app = Fastify({
     logger: { level: process.env.LOG_LEVEL ?? 'info', redact: ['req.headers.cookie', 'req.headers.authorization'] },
     trustProxy: true,
@@ -46,7 +47,11 @@ export async function buildApp(config: Config, deps: { versions?: VersionService
   const files = new FileService(config.dataDir, config.mcUid, config.mcGid);
   const ctx: AppContext = {
     config,
-    auth: new Auth(config),
+    auth: new Auth(
+      config,
+      (recipient, code) => sendLoginCode(config.loginEmail, recipient, code, deps.emailFetch),
+      (error) => app.log.warn({ err: error }, 'Could not send the sign-in code'),
+    ),
     manager,
     files,
     versions,

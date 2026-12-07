@@ -858,6 +858,20 @@ select.input {
   text-align: center;
 }
 
+.login-help {
+  margin: 0;
+  line-height: 1.5;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.login-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+}
+
 .form-error {
   padding: 10px 12px;
   background: var(--danger);

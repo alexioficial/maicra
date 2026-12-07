@@ -13,7 +13,7 @@ test('a player poll that overlaps with autopause does not wake Java', async (t) 
   const dataDir = await fs.mkdtemp(path.join(os.tmpdir(), 'maicra-poll-test-'));
   t.after(() => fs.rm(dataDir, { recursive: true, force: true }));
   const config = loadConfig({
-    ADMIN_EMAIL: 'admin@example.com', ADMIN_PASSWORD: 'maicra-test-password',
+    ADMIN_EMAIL: 'admin@example.com', LOGIN_EMAIL_MODE: 'console',
     SESSION_SECRET: 'x'.repeat(40), DATA_DIR: dataDir, RUNTIME: 'fake',
   });
   const store = new StateStore(dataDir, { memoryMb: 2048 });

@@ -1,26 +1,60 @@
-import { useState, type FormEvent } from 'react';
-import { LogIn, Lock, Mail, Pickaxe } from 'lucide-react';
-import { errorMessage } from '../api';
+import { useEffect, useState, type FormEvent } from 'react';
+import { KeyRound, LogIn, Mail, Pickaxe } from 'lucide-react';
+import { api, errorMessage } from '../api';
 import { Button } from '../components/ui';
 import { useAuth } from '../state/Auth';
 
 export function Login() {
-  const { login } = useAuth();
+  const { verifyCode } = useAuth();
   const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
+  const [code, setCode] = useState('');
+  const [codeRequested, setCodeRequested] = useState(false);
+  const [resendAt, setResendAt] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<'send' | 'verify' | null>(null);
+
+  useEffect(() => {
+    if (resendAt === null) return;
+    const timer = window.setTimeout(() => setResendAt(null), Math.max(0, resendAt - Date.now()));
+    return () => window.clearTimeout(timer);
+  }, [resendAt]);
+
+  const requestCode = async () => {
+    setBusy('send');
+    setError(null);
+    try {
+      await api.post('/api/auth/request-code', { email: email.trim() });
+      setCodeRequested(true);
+      setResendAt(Date.now() + 60_000);
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setBusy(null);
+    }
+  };
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    setBusy(true);
+    if (busy) return;
+    if (!codeRequested) {
+      await requestCode();
+      return;
+    }
+    setBusy('verify');
     setError(null);
     try {
-      await login(email, password);
+      await verifyCode(code);
     } catch (caught) {
       setError(errorMessage(caught));
-      setBusy(false);
+    } finally {
+      setBusy(null);
     }
+  };
+
+  const changeEmail = () => {
+    setCodeRequested(false);
+    setCode('');
+    setError(null);
   };
 
   return (
@@ -32,40 +66,50 @@ export function Login() {
           </span>
           MAICRA
         </div>
-        <h1 className="login-title">Welcome back</h1>
+        <h1 className="login-title">{codeRequested ? 'Check your email' : 'Welcome back'}</h1>
 
-        <label className="field">
-          <span className="field-label">Email</span>
-          <span className="input-icon">
-            <Mail size={18} />
-            <input
-              className="input input-light"
-              type="email"
-              autoComplete="username"
-              autoFocus
-              required
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
-              placeholder="you@example.com"
-            />
-          </span>
-        </label>
-
-        <label className="field">
-          <span className="field-label">Password</span>
-          <span className="input-icon">
-            <Lock size={18} />
-            <input
-              className="input input-light"
-              type="password"
-              autoComplete="current-password"
-              required
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              placeholder="Your password"
-            />
-          </span>
-        </label>
+        {codeRequested ? (
+          <>
+            <p className="login-help" id="login-code-help">
+              If <strong>{email.trim()}</strong> is the admin email, look for an 8-digit code. Check your spam folder if it hasn’t arrived.
+            </p>
+            <label className="field">
+              <span className="field-label">Verification code</span>
+              <span className="input-icon">
+                <KeyRound size={18} />
+                <input
+                  className="input input-light"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  aria-describedby="login-code-help"
+                  pattern="[0-9]{8}"
+                  autoFocus
+                  required
+                  value={code}
+                  onChange={(event) => setCode(event.target.value.replace(/\D/g, '').slice(0, 8))}
+                />
+              </span>
+            </label>
+          </>
+        ) : (
+          <label className="field">
+            <span className="field-label">Email</span>
+            <span className="input-icon">
+              <Mail size={18} />
+              <input
+                className="input input-light"
+                type="email"
+                autoComplete="email"
+                autoFocus
+                required
+                maxLength={254}
+                value={email}
+                onChange={(event) => setEmail(event.target.value)}
+                placeholder="you@example.com"
+              />
+            </span>
+          </label>
+        )}
 
         {error ? (
           <div className="form-error" role="alert">
@@ -73,10 +117,31 @@ export function Login() {
           </div>
         ) : null}
 
-        <Button type="submit" size="lg" busy={busy} disabled={!email || !password}>
-          <LogIn size={20} />
-          Login
+        <Button
+          type="submit"
+          size="lg"
+          busy={busy === (codeRequested ? 'verify' : 'send')}
+          disabled={busy !== null || (codeRequested ? code.length !== 8 : !email.trim())}
+        >
+          {codeRequested ? <LogIn size={20} /> : <Mail size={20} />}
+          {codeRequested ? 'Sign in' : 'Send sign-in code'}
         </Button>
+        {codeRequested ? (
+          <div className="login-actions">
+            <Button type="button" variant="dark" disabled={busy !== null} onClick={changeEmail}>
+              Change email
+            </Button>
+            <Button
+              type="button"
+              variant="dark"
+              busy={busy === 'send'}
+              disabled={busy !== null || resendAt !== null}
+              onClick={() => void requestCode()}
+            >
+              Resend code
+            </Button>
+          </div>
+        ) : null}
       </form>
     </div>
   );

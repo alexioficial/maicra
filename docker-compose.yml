@@ -7,14 +7,16 @@ services:
     restart: unless-stopped
     environment:
       ADMIN_EMAIL: ${ADMIN_EMAIL:?Set ADMIN_EMAIL}
-      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Set ADMIN_PASSWORD}
       SESSION_SECRET: ${SESSION_SECRET:?Set SESSION_SECRET (at least 32 characters)}
+      CLOUDFLARE_ACCOUNT_ID: ${CLOUDFLARE_ACCOUNT_ID:?Set CLOUDFLARE_ACCOUNT_ID}
+      CLOUDFLARE_API_TOKEN: ${CLOUDFLARE_API_TOKEN:?Set CLOUDFLARE_API_TOKEN}
+      EMAIL_FROM_ADDRESS: ${EMAIL_FROM_ADDRESS:?Set EMAIL_FROM_ADDRESS}
       MC_PUBLIC_ADDRESS: ${MC_PUBLIC_ADDRESS:-}
       MC_PORT: ${MC_PORT:-25565}
       MC_MEMORY: ${MC_MEMORY:-2G}
       TZ: ${TZ:-UTC}
     volumes:
-      # Gives the panel control of Docker on this host. Keep the panel behind HTTPS and a strong password.
+      # Gives the panel control of Docker on this host. Keep the panel behind HTTPS.
       - /var/run/docker.sock:/var/run/docker.sock
       # Minecraft worlds, mods and settings. The Minecraft container mounts this same volume.
       - minecraft-data:/data

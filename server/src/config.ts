@@ -5,12 +5,11 @@ const emptyToUndefined = (value: unknown) => (typeof value === 'string' && value
 const optionalString = z.preprocess(emptyToUndefined, z.string().trim().optional());
 
 const schema = z.object({
-  ADMIN_EMAIL: z.email(),
-  ADMIN_PASSWORD: z.string().min(8, 'must be at least 8 characters'),
+  ADMIN_EMAIL: z.string().trim().pipe(z.email()),
   SESSION_SECRET: z.string().min(32, 'must be at least 32 characters'),
 
   PORT: z.coerce.number().int().min(1).max(65535).default(3000),
-  HOST: z.string().default('0.0.0.0'),
+  HOST: z.string().optional(),
   DATA_DIR: z.string().default('/data'),
   RUNTIME: z.enum(['docker', 'fake']).default('docker'),
 
@@ -30,12 +29,31 @@ const schema = z.object({
 
   COOKIE_SECURE: z.enum(['auto', 'true', 'false']).default('auto'),
   WEB_DIST: optionalString,
-});
+}).and(z.discriminatedUnion('LOGIN_EMAIL_MODE', [
+  z.object({
+    LOGIN_EMAIL_MODE: z.literal('cloudflare'),
+    CLOUDFLARE_ACCOUNT_ID: z.string().trim().regex(/^[a-f0-9]{32}$/i, 'must be a Cloudflare account ID'),
+    CLOUDFLARE_API_TOKEN: z.string().trim().min(1),
+    EMAIL_FROM_ADDRESS: z.string().trim().pipe(z.email()),
+  }),
+  z.object({
+    LOGIN_EMAIL_MODE: z.literal('console'),
+    RUNTIME: z.literal('fake'),
+    HOST: z.literal('127.0.0.1').optional(),
+  }),
+]));
+
+export type LoginEmailConfig = { mode: 'console' } | {
+  mode: 'cloudflare';
+  accountId: string;
+  apiToken: string;
+  fromAddress: string;
+};
 
 export interface Config {
   adminEmail: string;
-  adminPassword: string;
   sessionSecret: string;
+  loginEmail: LoginEmailConfig;
   port: number;
   host: string;
   dataDir: string;
@@ -65,7 +83,7 @@ export function parseMemoryMb(value: string): number {
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
-  const parsed = schema.safeParse(env);
+  const parsed = schema.safeParse({ ...env, LOGIN_EMAIL_MODE: env.LOGIN_EMAIL_MODE ?? 'cloudflare' });
   if (!parsed.success) {
     const lines = parsed.error.issues.map((issue) => `  - ${issue.path.join('.') || '(root)'}: ${issue.message}`);
     throw new Error(`Invalid configuration. Fix these environment variables:\n${lines.join('\n')}`);
@@ -73,10 +91,15 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const e = parsed.data;
   return {
     adminEmail: e.ADMIN_EMAIL,
-    adminPassword: e.ADMIN_PASSWORD,
     sessionSecret: e.SESSION_SECRET,
+    loginEmail: e.LOGIN_EMAIL_MODE === 'console' ? { mode: 'console' } : {
+      mode: 'cloudflare',
+      accountId: e.CLOUDFLARE_ACCOUNT_ID,
+      apiToken: e.CLOUDFLARE_API_TOKEN,
+      fromAddress: e.EMAIL_FROM_ADDRESS,
+    },
     port: e.PORT,
-    host: e.HOST,
+    host: e.HOST ?? (e.LOGIN_EMAIL_MODE === 'console' ? '127.0.0.1' : '0.0.0.0'),
     dataDir: path.resolve(e.DATA_DIR),
     runtime: e.RUNTIME,
     mcImage: e.MC_IMAGE,
