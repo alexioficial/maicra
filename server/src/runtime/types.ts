@@ -51,7 +51,7 @@ export interface Runtime {
   recreate(spec: RuntimeSpec): Promise<void>;
   /** Deletes the container if there is one. The data folder is not touched. */
   remove(): Promise<void>;
-  start(): Promise<void>;
+  start(spec: RuntimeSpec): Promise<void>;
   /** Stops gracefully and resolves once the server has exited. */
   stop(timeoutSeconds: number): Promise<void>;
   followLogs(

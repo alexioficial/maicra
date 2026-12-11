@@ -2,6 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import type { AppContext } from '../context.js';
 import { ApiError } from '../errors.js';
+import { filterServerLog, filterServerLogStream } from '../logs.js';
 
 const pathQuery = z.object({ path: z.string().max(4096).default('/') });
 const writeBody = z.object({ path: z.string().min(1).max(4096), content: z.string().max(5 * 1024 * 1024) });
@@ -70,14 +71,12 @@ export async function fileRoutes(app: FastifyInstance, ctx: AppContext): Promise
     return reply.send(stream);
   });
 
-  // The latest server log, as written by Minecraft itself.
-  app.get('/api/log', async () => ({ text: await files.tail('/logs/latest.log', 512 * 1024) }));
+  app.get('/api/log', async () => ({ text: filterServerLog(await files.tail('/logs/latest.log', 512 * 1024)) }));
 
   app.get('/api/log/download', async (_request, reply) => {
-    const { stream, size, name } = await files.openRead('/logs/latest.log');
-    reply.header('content-length', size);
+    const { stream, name } = await files.openRead('/logs/latest.log');
     reply.header('content-type', 'text/plain; charset=utf-8');
     reply.header('content-disposition', attachment(name));
-    return reply.send(stream);
+    return reply.send(filterServerLogStream(stream));
   });
 }

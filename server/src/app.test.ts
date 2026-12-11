@@ -148,6 +148,30 @@ describe('panel api', () => {
     cookie = saved;
   });
 
+  test('serves the latest log and its download without routine local RCON messages', async () => {
+    const logDir = path.join(dataDir, 'logs');
+    const open = '[17:56:42] [RCON Listener #2/INFO]: Thread RCON Client /0:0:0:0:0:0:0:1 started';
+    const close = '[17:56:42] [RCON Client /0:0:0:0:0:0:0:1 #46147/INFO]: Thread RCON Client /0:0:0:0:0:0:0:1 shutting down';
+    const warning = '[17:56:42] [RCON Listener #2/WARN]: Error accepting RCON connection';
+    const remote = '[17:56:42] [RCON Listener #2/INFO]: Thread RCON Client /192.0.2.1 started';
+    const chat = '[17:56:43] [Server thread/INFO]: <Steve> Hola 🌍';
+    const original = `${open}\r\n${warning}\r\n${close}\r\n${remote}\r\n${chat}`;
+    const filtered = `${warning}\r\n${remote}\r\n${chat}`;
+    await fs.mkdir(logDir, { recursive: true });
+    const logFile = path.join(logDir, 'latest.log');
+    await fs.writeFile(logFile, original);
+    try {
+      assert.deepEqual((await call('GET', '/api/log')).json(), { text: filtered });
+      const download = await call('GET', '/api/log/download');
+      assert.equal(download.statusCode, 200);
+      assert.match(String(download.headers['content-disposition']), /filename="latest\.log"/);
+      assert.equal(download.body, filtered);
+      assert.equal(await fs.readFile(logFile, 'utf8'), original);
+    } finally {
+      await fs.rm(logFile);
+    }
+  });
+
   test('blocks cross-site writes', async () => {
     const response = await app.inject({
       method: 'POST',

@@ -3,6 +3,7 @@ import fs from 'node:fs/promises';
 import type { Config } from './config.js';
 import { ApiError } from './errors.js';
 import { wipeServerFiles } from './files.js';
+import { isLocalRconLogLine } from './logs.js';
 import { computeLimits, describeMemory, MEMORY_STEP_MB, toMemoryArg, type MemoryLimits } from './memory.js';
 import { monitorCommand, parseMonitorPlayers } from './runtime/monitor.js';
 import type { ContainerInfo, LogHandle, Runtime, RuntimeSpec } from './runtime/types.js';
@@ -350,6 +351,7 @@ export class ServerManager extends EventEmitter {
 
   private onContainerLine(ts: number, rawText: string): void {
     const text = stripCodes(rawText);
+    if (isLocalRconLogLine(text)) return;
     this.pushLog('out', text, ts);
     this.lastLogDetail = logMessage(text).slice(0, 90) || this.lastLogDetail;
     if (!this.online && DONE_PATTERN.test(text)) {
@@ -531,7 +533,7 @@ export class ServerManager extends EventEmitter {
       }
       this.throwIfCancelled();
       this.setProgress('Starting the server');
-      await this.runtime.start();
+      await this.runtime.start(spec);
       // Stop was pressed while the container was being started. It is running now, so stop it properly.
       if (this.cancelLaunch) await this.stopGracefully();
     } catch (error) {

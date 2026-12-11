@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
+import { buffer } from 'node:stream/consumers';
 import { test } from 'node:test';
 import { containerEnv } from './docker.js';
+import { packRconLogFilter } from './rcon-logging.js';
 import type { RuntimeSpec } from './types.js';
 
 const SPEC: RuntimeSpec = {
@@ -53,4 +55,17 @@ test('only Paper based servers get the Paper watchdog flag', () => {
 
 test('the wait after a ping is never longer than the main wait', () => {
   assert.equal(envMap({ ...SPEC, sleepAfterSeconds: 60 }).get('AUTOPAUSE_TIMEOUT_KN'), '60');
+});
+
+test('modern Paper and Purpur load the RCON filter alongside their built-in logging config', async () => {
+  const jvmOption = '-Dlog4j.configurationFile=classpath:log4j2.xml,/tmp/maicra-rcon-log4j2.xml';
+  assert.equal(envMap(SPEC).get('JVM_OPTS'), jvmOption);
+  assert.equal(envMap({ ...SPEC, type: 'purpur', version: '26.1' }).get('JVM_OPTS'), jvmOption);
+  assert.equal(envMap({ ...SPEC, version: '1.20.4' }).has('JVM_OPTS'), false);
+  assert.equal(envMap({ ...SPEC, type: 'forge' }).has('JVM_OPTS'), false);
+
+  const archive = await buffer(packRconLogFilter());
+  assert.equal(archive.toString('utf8', 0, 'maicra-rcon-log4j2.xml'.length), 'maicra-rcon-log4j2.xml');
+  assert.match(archive.toString('utf8', 512), /ThresholdFilter level="WARN"/);
+  assert.match(archive.toString('utf8', 512), /RegexFilter regex=".*Thread RCON Client/);
 });

@@ -6,6 +6,7 @@ import { Writable } from 'node:stream';
 import Docker from 'dockerode';
 import type { Config } from '../config.js';
 import type { SoftwareType } from '../types.js';
+import { packRconLogFilter, RCON_LOGGING_JVM_OPTION, supportsRconLogFilter } from './rcon-logging.js';
 import type { ContainerInfo, ExecResult, LogHandle, Runtime, RuntimeSpec } from './types.js';
 
 /** Value of the `TYPE` variable understood by the itzg/minecraft-server image. */
@@ -46,6 +47,7 @@ export function containerEnv(spec: RuntimeSpec): string[] {
     GID: String(spec.gid),
     RCON_PASSWORD: spec.rconPassword,
   };
+  if (supportsRconLogFilter(spec)) env.JVM_OPTS = RCON_LOGGING_JVM_OPTION;
   if (spec.sleepAfterSeconds !== null) {
     // The autopause feature of the image. Once nobody has been online for the timeout it saves the
     // world and freezes Java with SIGSTOP. Its knockd daemon unfreezes Java as soon as a connection
@@ -284,9 +286,11 @@ export class DockerRuntime implements Runtime {
     }
   }
 
-  async start(): Promise<void> {
+  async start(spec: RuntimeSpec): Promise<void> {
+    const container = this.container();
+    if (supportsRconLogFilter(spec)) await container.putArchive(packRconLogFilter(), { path: '/tmp' });
     try {
-      await this.container().start();
+      await container.start();
     } catch (error) {
       if (statusCode(error) !== 304) throw error;
     }
