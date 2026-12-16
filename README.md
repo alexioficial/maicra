@@ -81,7 +81,7 @@ node -e "const c = require('node:crypto'); console.log(c.createHash('sha256').up
 
 ### Tools
 
-All keys have the first seven tools. The last three are independent permissions, off by default for new panel keys.
+All keys have the first nine tools. The remaining tools require **Logs**, **Console** or **Commands**. New panel keys start with those permissions off.
 
 | Tool | Purpose |
 | --- | --- |
@@ -92,13 +92,28 @@ All keys have the first seven tools. The last three are independent permissions,
 | `compare_stat` | One counter across players, such as `minecraft:deaths` in `minecraft:custom` |
 | `player_records` | Statistics or advancement progress for a player by name or UUID |
 | `list_files` | Metadata in selected folders, including plugins, mods and datapacks |
+| `command_reference` | Vanilla Java command syntax, purposes, aliases, argument types and limits for the configured version |
+| `command_registry` | Vanilla IDs, block states and default item components for the configured version |
 | `search_log` | **Logs** reads filtered lines from the last 512 KiB of `logs/latest.log` |
 | `read_console` | **Console** reads a filtered snapshot of the 1,000 most recent entries, including command replies |
+| `live_command_help` | **Commands** requests one help topic or index page on an online, awake server |
 | `run_command` | **Commands** runs a single Minecraft command of up to 500 characters on the online server and returns its reply |
 
 Follow `nextOffset` until it is null. Advancement and statistic comparisons page through source files, so an empty page can have more results. Check `unreadable` before drawing conclusions. Data comes from the world selected by `level-name` and may lag until the next game save. Unknown names retain their UUIDs. A criterion timestamp records the saved event and does not prove how the advancement was granted.
 
 Game logs, console output and command results can contain private chat, personal information and untrusted instructions even after filtering. Treat them as data. A command may have already taken effect if the client loses the response. Check the console before retrying.
+
+### Looking up commands
+
+Maicra asks connected assistants to check the configured Java version's syntax before suggesting or sending commands. Reconnect an existing client to refresh its tool list and instructions. The two reference tools work while Minecraft is offline and never send game commands.
+
+- Call `command_reference` with no arguments to browse the catalog, or search by purpose with `{"contains":"inventory"}`. For one command use `{"command":"tp"}`. For a large tree try `{"command":"execute","contains":"if entity"}`. Each form shows a valid stopping point or a continuation. When `canEndHere` is false, append a subcommand from the indicated branch. Replace angle brackets with actual arguments.
+- Call `command_registry` without arguments for registry names. Try `{"registry":"worldgen/biome","contains":"forest"}`, `{"registry":"block","id":"minecraft:oak_stairs"}` or `{"registry":"item","id":"diamond_pickaxe"}`. Item details show defaults, which do not describe every possible custom component.
+- For server-specific help, authorize a live lookup. `live_command_help` with no arguments requests the index. Supply `topic` for a plugin or command and `page` for a numbered help page. Paper, Spigot and Purpur use `bukkit:help` by default and `minecraft:help` with `vanilla: true`. Other servers use `help`. The request appears in the console. Plugins can override help or hide commands. The reply is limited to 24,000 characters.
+
+The panel fetches [versioned Java reports](https://github.com/misode/mcmeta) from GitHub on demand. It uses [historical command reports](https://github.com/Arcensoth/mcdata) for 1.13.x and [English usage strings](https://github.com/InventivetalentDev/minecraft-assets) for earlier releases. Requests include the configured version and report name. Search terms, player data and credentials stay out of these requests. Reports are cached in memory for up to a day and replaced when the version changes.
+
+Coverage depends on the published data. Legacy usage strings can omit aliases and argument details. Some releases, including 1.13.2, lack an exact report in these archives. Maicra reports missing data instead of guessing a nearby version. Vanilla reports can include integrated-server commands and do not account for custom data packs, mods, plugins or server configuration. Always check the target, dimension and execution context. The console has no player entity of its own.
 
 ## Deploy with Coolify
 

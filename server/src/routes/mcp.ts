@@ -5,14 +5,16 @@ import type { AppContext } from '../context.js';
 import { ApiError } from '../errors.js';
 import { FileService } from '../files.js';
 import { keyName, McpKeys } from '../mcp/keys.js';
+import { CommandReports } from '../mcp/reports.js';
 import { createMcpServer } from '../mcp/tools.js';
 
 const params = z.object({ id: z.string().min(1).max(64) });
 const createBody = z.strictObject({ name: keyName });
 const updateBody = z.strictObject({ permission: z.enum(['console', 'logs', 'commands']), enabled: z.boolean() });
 
-export async function mcpRoutes(app: FastifyInstance, { config, manager, files: panelFiles }: AppContext) {
+export async function mcpRoutes(app: FastifyInstance, { config, manager, files: panelFiles }: AppContext, reportFetch?: typeof fetch) {
   const keys = new McpKeys(config, panelFiles);
+  const reports = new CommandReports(reportFetch);
   await keys.load();
   const files = new FileService(config.dataDir, config.mcUid, config.mcGid, false);
 
@@ -62,7 +64,7 @@ export async function mcpRoutes(app: FastifyInstance, { config, manager, files: 
       // The key may have been revoked or downgraded while the request body was arriving.
       const key = authenticate(request.headers.authorization);
       if (!key) throw new ApiError(401, 'unauthorized', 'A valid MCP token is required');
-      const server = createMcpServer(manager, files, key);
+      const server = createMcpServer(manager, files, key, reports);
       const transport = new WebStandardStreamableHTTPServerTransport({ enableJsonResponse: true });
       const headers = new Headers();
       for (const key of ['accept', 'content-type', 'mcp-protocol-version']) {

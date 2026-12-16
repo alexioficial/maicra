@@ -47,7 +47,13 @@ describe('MCP access and tools', () => {
     const versions = new VersionService();
     versions.latestRelease = async () => '1.21.1';
     versions.javaFor = async () => '21' as const;
-    panel = await buildApp(config, { versions });
+    panel = await buildApp(config, {
+      versions,
+      reportFetch: async url => {
+        if (String(url).endsWith('/registries/data.min.json')) return Response.json({ entity_type: ['bee', 'cow'] });
+        return Response.json({ type: 'root', children: { list: { type: 'literal', executable: true } } });
+      },
+    });
     session = new Auth(config, async () => {}).createToken();
     const write = (name: string, value: unknown) =>
       fs.writeFile(path.join(dataDir, name), typeof value === 'string' ? value : JSON.stringify(value));
@@ -121,11 +127,64 @@ describe('MCP access and tools', () => {
 
   test('the existing environment key keeps its original read access', async () => {
     const { tools } = await client.listTools();
-    assert.equal(tools.length, 8);
+    assert.equal(tools.length, 10);
     assert.ok(tools.every(tool => tool.annotations?.readOnlyHint && !tool.annotations.destructiveHint));
     assert.equal((await call('server_status')).status, 'offline');
     assert.deepEqual((await call('server_settings')).properties, { 'level-name': 'survival', difficulty: 'hard' });
     assert.deepEqual((await call('list_players', { list: 'usercache' })).items, [{ uuid: alice, name: 'Alice' }]);
+  });
+
+  test('makes versioned command and ID lookups available offline without command privileges', async () => {
+    assert.match(client.getInstructions()!, /command_reference/);
+    const result = await call('command_reference', { command: '/minecraft:list' });
+    assert.equal(result.software.version, '1.21.1');
+    assert.equal(result.items[0].syntax, 'list');
+    assert.deepEqual((await call('command_registry', { registry: 'entity_type', contains: 'be' })).items, ['bee']);
+    assert.ok((await client.callTool({ name: 'live_command_help', arguments: {} })).isError);
+    for (const [name, args] of [
+      ['command_reference', { command: 'list\nstop' }], ['command_reference', { limit: 51 }],
+      ['command_registry', { id: 'cow' }], ['command_registry', { registry: 'https://example.com' }],
+    ] as const) {
+      assert.ok((await client.callTool({ name, arguments: args })).isError);
+    }
+    assert.equal(panel.manager.history().filter(line => line.kind === 'cmd').length, 0);
+  });
+
+  test('live help follows command permissions, respects sleep and only sends a help topic', async t => {
+    const envKey = (await admin('GET')).json().keys[0];
+    const access = (enabled: boolean) => admin('PUT', envKey.id, { permission: 'commands', enabled });
+    const help = (args: Record<string, unknown>) => client.callTool({ name: 'live_command_help', arguments: args });
+    const commands: string[] = [];
+    const snapshot = panel.manager.snapshot();
+    t.mock.method(panel.manager, 'snapshot', () => snapshot);
+    t.mock.method(panel.manager, 'command', async (text: string, key: string) => {
+      assert.equal(key, 'Environment key');
+      commands.push(text);
+      return 'x'.repeat(25_000);
+    });
+    await access(true);
+    try {
+      assert.ok((await help({})).isError);
+      snapshot.status = 'online';
+      snapshot.sleeping = true;
+      assert.ok((await help({})).isError);
+      snapshot.sleeping = false;
+      for (const invalid of [{ topic: 'a\nstop' }, { topic: 'list;stop' }, { topic: '@a' }, { page: 0 }]) {
+        assert.ok((await help(invalid)).isError);
+      }
+      assert.equal(commands.length, 0);
+      const result = await call('live_command_help', {});
+      assert.equal(result.truncated, true);
+      assert.equal(result.output.length, 24_000);
+      snapshot.software = { ...snapshot.software, type: 'paper' };
+      await call('live_command_help', { topic: '/plugin:home', page: 2 });
+      await call('live_command_help', { topic: 'execute if', vanilla: true });
+      assert.deepEqual(commands, ['help', 'bukkit:help plugin:home 2', 'minecraft:help execute if']);
+    } finally {
+      await access(false);
+    }
+    assert.ok((await help({})).isError);
+    assert.equal(commands.length, 3);
   });
 
   test('uses the active world, checks done, reports malformed files and keeps unknown UUIDs', async () => {
@@ -210,12 +269,12 @@ describe('MCP access and tools', () => {
     const run = (command: string) => agent.callTool({ name: 'run_command', arguments: { command } });
     const access = (permission: string, enabled: boolean) => admin('PUT', key.id, { permission, enabled });
     try {
-      assert.equal((await agent.listTools()).tools.length, 7);
-      for (const name of ['read_console', 'search_log', 'run_command']) {
+      assert.equal((await agent.listTools()).tools.length, 9);
+      for (const name of ['read_console', 'search_log', 'run_command', 'live_command_help']) {
         assert.ok((await agent.callTool({ name, arguments: name === 'run_command' ? { command: 'list' } : {} })).isError);
       }
       await Promise.all([access('logs', true), access('console', true)]);
-      assert.equal((await agent.listTools()).tools.length, 9);
+      assert.equal((await agent.listTools()).tools.length, 11);
       assert.ok(!(await agent.callTool({ name: 'search_log', arguments: {} })).isError);
       assert.ok((await run('list')).isError);
       await access('commands', true);
