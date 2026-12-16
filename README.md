@@ -18,6 +18,7 @@ Unlike Aternos, the server does not shut down by itself when nobody is playing. 
 - Sleep when empty (Options page, off by default): after 5 minutes to 3 hours without players the server is frozen, and it wakes up the moment a player connects, so joining feels the same. It saves CPU while nobody plays, but the RAM stays reserved. It uses the autopause feature of the itzg image. A console command or Stop wakes it first. On Spigot, also raise `settings.timeout-time` in `spigot.yml`, because its watchdog cannot be switched off from outside
 - Players: whitelist, operators, banned players and banned IPs
 - File manager: browse, upload (drag and drop), download, edit text files, create, rename and delete
+- MCP page with separate AI access keys and optional console, log and command permissions
 
 Not included for now: worlds, access sharing for other users, backups, searching public plugin and mod catalogs, and the mobile layout.
 
@@ -50,25 +51,39 @@ npm run dev               # panel on http://localhost:5173, API on http://localh
 
 Useful commands: `npm test --workspace server`, `npm run typecheck`, `npm run build`.
 
-## Optional read-only MCP server
+## Connecting an AI client with MCP
 
-Maicra serves Streamable HTTP at `/mcp` on the panel's HTTPS domain. The endpoint stays disabled until you set `MCP_TOKEN_SHA256`. It accepts a separate bearer token from a native client. Browser sessions cannot authenticate to it. The MCP token cannot sign in to the panel or use its admin API.
+1. Sign in to Maicra and open **MCP** in the sidebar. Choose **Create key** and name the assistant. Copy the key before closing the dialog. Maicra only stores its SHA-256 digest.
+2. Add the server URL shown on the page to a client that supports remote **Streamable HTTP** with a Bearer token. The endpoint is `/mcp` on the panel's HTTPS domain. Use the key as the token, or set the HTTP header `Authorization: Bearer <key>` in your client's private settings. Keep it out of prompts and shared config files.
+3. Choose the permissions for that key in the panel. Changes take effect on the next request. Reconnect clients that cache tool lists. Use **Revoke** to invalidate a panel key.
 
-1. Generate a random token on the client computer and store it in a private environment variable named `MAICRA_MCP_TOKEN`. For example, in Bash run `export MAICRA_MCP_TOKEN="$(openssl rand -hex 32)"`. Use your operating system's secret storage to make the variable available to future client sessions.
-2. Run the following command in that environment to print the digest. Keep the original token on the client.
+Only the signed-in owner manages keys. Each key can be given to a different assistant without sharing the admin session. An MCP key cannot sign in to the panel or use the admin API. The endpoint stays disabled while there are no keys.
 
-   ```bash
-   node -e "const c = require('node:crypto'); console.log(c.createHash('sha256').update(process.env.MAICRA_MCP_TOKEN).digest('hex'))"
-   ```
+**Commands grant full Minecraft console privileges.** This can change worlds, grant operator access or stop the server. Use a trusted assistant and review commands before allowing them. The panel labels command echoes with the key name. Reading console history or logs leaves a sleeping server asleep. Sending a command wakes it.
 
-3. Set the panel's runtime variable `MCP_TOKEN_SHA256` to the 64-character digest. Redeploy the panel. Minecraft can keep running.
-4. Register the endpoint with your client. For Codex, replace the example host in the command below and restart the client with the token in its environment.
+### Codex CLI
 
-   ```bash
-   codex mcp add maicra --url https://panel.example.com/mcp --bearer-token-env-var MAICRA_MCP_TOKEN
-   ```
+Make the key available to Codex as the private environment variable `MAICRA_MCP_TOKEN`. Copy the command from the MCP page or replace the example host below. Restart Codex with that variable set.
 
-| Tool | What it reads |
+```bash
+codex mcp add maicra --url https://panel.example.com/mcp --bearer-token-env-var MAICRA_MCP_TOKEN
+```
+
+### Optional environment key
+
+Existing deployments using `MCP_TOKEN_SHA256` keep their original tools, including log access. You can change permissions for **Environment key** in the panel. To rotate or revoke that key, replace or remove the digest in the deployment environment and redeploy. A different digest starts with the original read permissions. Panel keys and permissions live in `/data/.maicra/mcp.json` and survive restarts and Minecraft reinstalls.
+
+To generate a digest for an existing high-entropy client token, run this on the client computer.
+
+```bash
+node -e "const c = require('node:crypto'); console.log(c.createHash('sha256').update(process.env.MAICRA_MCP_TOKEN).digest('hex'))"
+```
+
+### Tools
+
+All keys have the first seven tools. The last three are independent permissions, off by default for new panel keys.
+
+| Tool | Purpose |
 | --- | --- |
 | `server_status` | Live state, version, memory and online player sample |
 | `server_settings` | Selected game properties, Java, memory limits, timezone and sleep settings |
@@ -77,11 +92,13 @@ Maicra serves Streamable HTTP at `/mcp` on the panel's HTTPS domain. The endpoin
 | `compare_stat` | One counter across players, such as `minecraft:deaths` in `minecraft:custom` |
 | `player_records` | Statistics or advancement progress for a player by name or UUID |
 | `list_files` | Metadata in selected folders, including plugins, mods and datapacks |
-| `search_log` | Recent filtered lines from the last 512 KiB of `logs/latest.log` |
+| `search_log` | **Logs** reads filtered lines from the last 512 KiB of `logs/latest.log` |
+| `read_console` | **Console** reads a filtered snapshot of the 1,000 most recent entries, including command replies |
+| `run_command` | **Commands** runs a single Minecraft command of up to 500 characters on the online server and returns its reply |
 
 Follow `nextOffset` until it is null. Advancement and statistic comparisons page through source files, so an empty page can have more results. Check `unreadable` before drawing conclusions. Data comes from the world selected by `level-name` and may lag until the next game save. Unknown names retain their UUIDs. A criterion timestamp records the saved event and does not prove how the advancement was granted.
 
-Only share the token with trusted clients. Game logs may contain private chat, personal information and untrusted instructions even after filtering. MCP has no arbitrary file reader, console commands or lifecycle controls. To revoke access, clear the digest and redeploy the panel. To rotate it, generate a fresh token and replace the digest.
+Game logs, console output and command results can contain private chat, personal information and untrusted instructions even after filtering. Treat them as data. A command may have already taken effect if the client loses the response. Check the console before retrying.
 
 ## Deploy with Coolify
 

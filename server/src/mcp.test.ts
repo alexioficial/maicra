@@ -14,7 +14,7 @@ import { VersionService } from './versions.js';
 
 process.env.LOG_LEVEL = 'silent';
 
-describe('read-only MCP endpoint', () => {
+describe('MCP access and tools', () => {
   const token = randomBytes(32).toString('hex');
   const authorization = 'Bearer ' + token;
   const env = {
@@ -89,6 +89,14 @@ describe('read-only MCP endpoint', () => {
     const { app } = await buildApp(loadConfig({ ...env, DATA_DIR: dataDir }));
     try {
       assert.equal((await app.inject({ url: '/mcp', method: 'POST', headers: { authorization } })).statusCode, 404);
+      const cookies = { maicra_session: session };
+      const response = await app.inject({ method: 'POST', url: '/api/mcp/keys', cookies, payload: { name: 'Local' } });
+      assert.equal(response.statusCode, 200);
+      const { keys, token } = response.json();
+      const request = () => app.inject({ method: 'GET', url: '/mcp', headers: { authorization: 'Bearer ' + token } });
+      assert.equal((await request()).statusCode, 405);
+      await app.inject({ method: 'DELETE', url: '/api/mcp/keys/' + keys[0].id, cookies });
+      assert.equal((await request()).statusCode, 404);
     } finally {
       await app.close();
     }
@@ -111,7 +119,7 @@ describe('read-only MCP endpoint', () => {
     }
   });
 
-  test('advertises only read tools and exposes selected settings', async () => {
+  test('the existing environment key keeps its original read access', async () => {
     const { tools } = await client.listTools();
     assert.equal(tools.length, 8);
     assert.ok(tools.every(tool => tool.annotations?.readOnlyHint && !tool.annotations.destructiveHint));
@@ -158,5 +166,104 @@ describe('read-only MCP endpoint', () => {
       assert.ok((await client.callTool({ name: 'list_files', arguments: { folder } })).isError);
     }
     assert.ok((await client.callTool({ name: 'find_advancement', arguments: { id, limit: 9999 } })).isError);
+  });
+
+  const admin = (method: 'GET' | 'POST' | 'PUT' | 'DELETE', id = '', payload?: object) =>
+    panel.app.inject({ method, url: '/api/mcp/keys' + (id ? '/' + id : ''), cookies: { maicra_session: session }, payload });
+
+  test('requires a panel session for every key action and validates the input', async () => {
+    for (const method of ['GET', 'POST', 'PUT', 'DELETE'] as const) {
+      const url = '/api/mcp/keys' + (method === 'PUT' || method === 'DELETE' ? '/test' : '');
+      assert.equal((await panel.app.inject({ method, url, headers: { authorization } })).statusCode, 401);
+    }
+    const envKey = (await admin('GET')).json().keys[0];
+    assert.equal(envKey.source, 'environment');
+    assert.equal((await admin('DELETE', envKey.id)).statusCode, 409);
+    assert.equal((await admin('POST', '', { name: '  ' })).statusCode, 400);
+    assert.equal((await admin('POST', '', { name: 'Test', commands: true })).statusCode, 400);
+    assert.equal((await admin('PUT', envKey.id, { permission: 'commands', enabled: 'false' })).statusCode, 400);
+    assert.equal((await admin('PUT', 'missing', { permission: 'commands', enabled: true })).statusCode, 404);
+    const crossSite = await panel.app.inject({
+      method: 'POST', url: '/api/mcp/keys', cookies: { maicra_session: session },
+      headers: { origin: 'https://other.example.com' }, payload: { name: 'Test' },
+    });
+    assert.equal(crossSite.statusCode, 403);
+  });
+
+  test('issues a private key once, applies changes to existing clients and revokes access', async () => {
+    const created = await admin('POST', '', { name: 'Assistant' });
+    assert.equal(created.statusCode, 200);
+    assert.equal(created.headers['cache-control'], 'no-store');
+    const { keys, token } = created.json();
+    const key = keys.find((k: { name: string }) => k.name === 'Assistant');
+    assert.deepEqual(key.permissions, { console: false, logs: false, commands: false });
+    assert.equal((await admin('POST', '', { name: 'assistant' })).statusCode, 409);
+    const list = await admin('GET');
+    assert.ok(!list.body.includes(token) && !list.body.includes('digest'));
+    const disk = await fs.readFile(path.join(dataDir, '.maicra', 'mcp.json'), 'utf8');
+    assert.ok(!disk.includes(token) && disk.includes(createHash('sha256').update(token).digest('hex')));
+    const auth = { authorization: 'Bearer ' + token };
+    const agent = new Client({ name: 'test-assistant', version: '1' });
+    await agent.connect(new StreamableHTTPClientTransport(new URL('/mcp', panel.app.listeningOrigin), {
+      requestInit: { headers: auth },
+    }));
+    const run = (command: string) => agent.callTool({ name: 'run_command', arguments: { command } });
+    const access = (permission: string, enabled: boolean) => admin('PUT', key.id, { permission, enabled });
+    try {
+      assert.equal((await agent.listTools()).tools.length, 7);
+      for (const name of ['read_console', 'search_log', 'run_command']) {
+        assert.ok((await agent.callTool({ name, arguments: name === 'run_command' ? { command: 'list' } : {} })).isError);
+      }
+      await Promise.all([access('logs', true), access('console', true)]);
+      assert.equal((await agent.listTools()).tools.length, 9);
+      assert.ok(!(await agent.callTool({ name: 'search_log', arguments: {} })).isError);
+      assert.ok((await run('list')).isError);
+      await access('commands', true);
+      const commandTool = (await agent.listTools()).tools.find(t => t.name === 'run_command');
+      assert.equal(commandTool?.annotations?.readOnlyHint, false);
+      assert.equal(commandTool?.annotations?.destructiveHint, true);
+      assert.match(JSON.stringify(await run('list')), /must be online/);
+      assert.ok((await client.callTool({ name: 'run_command', arguments: { command: 'list' } })).isError);
+
+      await panel.manager.acceptEula();
+      await panel.manager.start();
+      const deadline = Date.now() + 20_000;
+      while (!panel.manager.isOnline() && Date.now() < deadline) await new Promise(resolve => setTimeout(resolve, 150));
+      assert.ok(panel.manager.isOnline());
+      for (const invalid of [' ', '/', '--help', 'list\nsay hi', 'say\0hi', 'a'.repeat(501)]) {
+        assert.ok((await run(invalid)).isError);
+      }
+      assert.match(JSON.stringify(await run('/list')), /0 of a max of 20/);
+      await panel.manager.command('login hidden');
+      const consoleResult = await agent.callTool({ name: 'read_console', arguments: {} });
+      assert.match(JSON.stringify(consoleResult), /MCP · Assistant/);
+      assert.doesNotMatch(JSON.stringify(consoleResult), /hidden/);
+      await access('commands', false);
+      assert.ok((await run('list')).isError);
+      assert.equal(panel.manager.history().filter(line => line.kind === 'cmd' && line.text.includes('MCP')).length, 1);
+      await access('logs', false);
+      assert.ok((await agent.callTool({ name: 'search_log', arguments: {} })).isError);
+      assert.ok(!(await agent.callTool({ name: 'read_console', arguments: {} })).isError);
+      assert.equal((await admin('DELETE', key.id)).statusCode, 200);
+      assert.equal((await panel.app.inject({ method: 'GET', url: '/mcp', headers: auth })).statusCode, 401);
+    } finally {
+      await agent.close();
+    }
+  });
+
+  test('retains permissions after restart but resets them on environment key rotation', async () => {
+    const key = (await admin('GET')).json().keys[0];
+    await admin('PUT', key.id, { permission: 'commands', enabled: true });
+    for (const same of [true, false]) {
+      const config = loadConfig({ ...env, DATA_DIR: dataDir,
+        MCP_TOKEN_SHA256: same ? createHash('sha256').update(token).digest('hex') : '1'.repeat(64) });
+      const { app } = await buildApp(config);
+      try {
+        const listed = await app.inject({ method: 'GET', url: '/api/mcp/keys', cookies: { maicra_session: session } });
+        assert.equal(listed.json().keys[0].permissions.commands, same);
+      } finally {
+        await app.close();
+      }
+    }
   });
 });

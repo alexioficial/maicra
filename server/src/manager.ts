@@ -659,7 +659,7 @@ export class ServerManager extends EventEmitter {
     this.publish();
   }
 
-  async command(text: string): Promise<string> {
+  async command(text: string, mcpKeyName?: string): Promise<string> {
     if (this.status !== 'online') {
       throw new ApiError(409, 'not_online', 'The server must be online to run commands');
     }
@@ -667,7 +667,8 @@ export class ServerManager extends EventEmitter {
     const command = text.trim().replace(/^\//, '');
     if (command === '') return '';
 
-    this.pushLog('cmd', `> ${command}`);
+    const source = mcpKeyName ? `[MCP · ${mcpKeyName}] ` : '';
+    this.pushLog('cmd', `${source}> ${command}`);
     if (this.sleeping) await this.wake();
     const result = await this.runtime.exec(['rcon-cli', command]);
     const output = stripCodes(result.output).trim();

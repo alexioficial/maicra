@@ -1,14 +1,42 @@
-import { createHash, timingSafeEqual } from 'node:crypto';
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js';
 import type { FastifyInstance } from 'fastify';
+import { z } from 'zod';
 import type { AppContext } from '../context.js';
 import { ApiError } from '../errors.js';
 import { FileService } from '../files.js';
+import { keyName, McpKeys } from '../mcp/keys.js';
 import { createMcpServer } from '../mcp/tools.js';
 
-export async function mcpRoutes(app: FastifyInstance, { config, manager }: AppContext) {
-  const digest = config.mcpTokenSha256 && Buffer.from(config.mcpTokenSha256, 'hex');
+const params = z.object({ id: z.string().min(1).max(64) });
+const createBody = z.strictObject({ name: keyName });
+const updateBody = z.strictObject({ permission: z.enum(['console', 'logs', 'commands']), enabled: z.boolean() });
+
+export async function mcpRoutes(app: FastifyInstance, { config, manager, files: panelFiles }: AppContext) {
+  const keys = new McpKeys(config, panelFiles);
+  await keys.load();
   const files = new FileService(config.dataDir, config.mcUid, config.mcGid, false);
+
+  // These routes use the panel session. Only the creation response contains a usable key.
+  app.get('/api/mcp/keys', async (_, reply) => {
+    reply.header('Cache-Control', 'no-store');
+    return keys.list();
+  });
+  app.post('/api/mcp/keys', async (request, reply) => {
+    reply.header('Cache-Control', 'no-store');
+    const { name } = createBody.parse(request.body);
+    return keys.create(name);
+  });
+  app.put('/api/mcp/keys/:id', async request => {
+    const { id } = params.parse(request.params);
+    const { permission, enabled } = updateBody.parse(request.body);
+    return keys.update(id, permission, enabled);
+  });
+  app.delete('/api/mcp/keys/:id', async request => keys.revoke(params.parse(request.params).id));
+
+  function authenticate(authorization?: string) {
+    const token = /^Bearer (\S+)$/i.exec(authorization ?? '')?.[1];
+    return token ? keys.authenticate(token) : undefined;
+  }
 
   // MCP has its own credentials. It never accepts a browser session or grants access to /api.
   app.route({
@@ -18,10 +46,9 @@ export async function mcpRoutes(app: FastifyInstance, { config, manager }: AppCo
     config: { rateLimit: { max: 120, timeWindow: '1 minute' } },
     async onRequest(request, reply) {
       reply.header('Cache-Control', 'no-store');
-      if (!digest) throw new ApiError(404, 'not_found', 'MCP is disabled');
+      if (!keys.enabled) throw new ApiError(404, 'not_found', 'MCP is disabled');
       if (request.headers.origin !== undefined) throw new ApiError(403, 'bad_origin', 'Browser requests are not supported');
-      const token = /^Bearer (\S+)$/i.exec(request.headers.authorization ?? '')?.[1];
-      if (!token || !timingSafeEqual(digest, createHash('sha256').update(token).digest())) {
+      if (!authenticate(request.headers.authorization)) {
         reply.header('WWW-Authenticate', 'Bearer realm="maicra"');
         throw new ApiError(401, 'unauthorized', 'A valid MCP token is required');
       }
@@ -32,7 +59,10 @@ export async function mcpRoutes(app: FastifyInstance, { config, manager }: AppCo
     },
     async handler(request, reply) {
       if (Array.isArray(request.body)) throw new ApiError(400, 'invalid_request', 'Send one MCP message per request');
-      const server = createMcpServer(manager, files);
+      // The key may have been revoked or downgraded while the request body was arriving.
+      const key = authenticate(request.headers.authorization);
+      if (!key) throw new ApiError(401, 'unauthorized', 'A valid MCP token is required');
+      const server = createMcpServer(manager, files, key);
       const transport = new WebStandardStreamableHTTPServerTransport({ enableJsonResponse: true });
       const headers = new Headers();
       for (const key of ['accept', 'content-type', 'mcp-protocol-version']) {

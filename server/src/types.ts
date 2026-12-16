@@ -137,6 +137,28 @@ export interface AuthMe {
   email: string;
 }
 
+export interface McpPermissions {
+  console: boolean;
+  logs: boolean;
+  commands: boolean;
+}
+
+export interface McpKey {
+  id: string;
+  name: string;
+  createdAt: number | null;
+  source: 'environment' | 'panel';
+  permissions: McpPermissions;
+}
+
+export interface McpKeysResponse {
+  keys: McpKey[];
+}
+
+export interface McpCreatedResponse extends McpKeysResponse {
+  token: string;
+}
+
 export interface ApiErrorBody {
   error: string;
   message: string;

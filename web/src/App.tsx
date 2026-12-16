@@ -6,6 +6,7 @@ import { ConsolePage } from './pages/Console';
 import { FilesPage } from './pages/Files';
 import { LogPage } from './pages/Log';
 import { Login } from './pages/Login';
+import { McpPage } from './pages/Mcp';
 import { OptionsPage } from './pages/Options';
 import { PlayersPage } from './pages/Players';
 import { PropertiesPage } from './pages/Properties';
@@ -41,6 +42,7 @@ export function App() {
           <Route path="plugins" element={<PluginsPage />} />
           <Route path="datapacks" element={<DatapacksPage />} />
           <Route path="files" element={<FilesPage />} />
+          <Route path="integrations/mcp" element={<McpPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
       </Routes>

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { NavLink, Outlet } from 'react-router';
 import {
+  Bot,
   ChevronRight,
   ChevronsLeft,
   ChevronsRight,
@@ -39,6 +40,7 @@ const NAV = [
   { to: '/plugins', label: 'Plugins', icon: Plug, when: isPluginServer },
   { to: '/datapacks', label: 'Datapacks', icon: Package },
   { to: '/files', label: 'Files', icon: Folder },
+  { to: '/integrations/mcp', label: 'MCP', icon: Bot },
 ];
 
 const COLLAPSE_KEY = 'maicra.sidebar.collapsed';

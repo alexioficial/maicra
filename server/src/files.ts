@@ -86,7 +86,7 @@ export class FileService {
     }
   }
 
-  private async own(target: string): Promise<void> {
+  async own(target: string): Promise<void> {
     if (process.platform === 'win32') return;
     try {
       await fs.chown(target, this.uid, this.gid);
