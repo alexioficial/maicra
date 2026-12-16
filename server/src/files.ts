@@ -31,6 +31,7 @@ export class FileService {
     private readonly root: string,
     private readonly uid: number,
     private readonly gid: number,
+    private readonly followLinks = true,
   ) {}
 
   /** Turns a user supplied path into an absolute path inside the root, or throws. */
@@ -55,6 +56,10 @@ export class FileService {
     for (;;) {
       try {
         const real = await fs.realpath(probe);
+        // A restricted reader must not follow an alias to a different file, even inside /data.
+        if (!this.followLinks && real !== path.join(rootReal, path.relative(this.root, probe))) {
+          throw new ApiError(403, 'forbidden_path', 'Linked files are unavailable');
+        }
         if (real !== rootReal && !real.startsWith(rootReal + path.sep)) {
           throw new ApiError(403, 'forbidden_path', 'Path is outside the server folder');
         }
@@ -106,7 +111,9 @@ export class FileService {
     for (const name of names) {
       if (isRoot && name === HIDDEN_DIR) continue;
       try {
-        const stat = await fs.stat(path.join(abs, name));
+        const child = path.join(abs, name);
+        const stat = this.followLinks ? await fs.stat(child) : await fs.lstat(child);
+        if (stat.isSymbolicLink()) continue;
         entries.push({
           name,
           type: stat.isDirectory() ? 'dir' : 'file',

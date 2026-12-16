@@ -7,6 +7,7 @@ const optionalString = z.preprocess(emptyToUndefined, z.string().trim().optional
 const schema = z.object({
   ADMIN_EMAIL: z.string().trim().pipe(z.email()),
   SESSION_SECRET: z.string().min(32, 'must be at least 32 characters'),
+  MCP_TOKEN_SHA256: z.preprocess(emptyToUndefined, z.string().regex(/^[a-f0-9]{64}$/i).optional()),
 
   PORT: z.coerce.number().int().min(1).max(65535).default(3000),
   HOST: z.string().optional(),
@@ -53,6 +54,7 @@ export type LoginEmailConfig = { mode: 'console' } | {
 export interface Config {
   adminEmail: string;
   sessionSecret: string;
+  mcpTokenSha256?: string;
   loginEmail: LoginEmailConfig;
   port: number;
   host: string;
@@ -92,6 +94,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   return {
     adminEmail: e.ADMIN_EMAIL,
     sessionSecret: e.SESSION_SECRET,
+    mcpTokenSha256: e.MCP_TOKEN_SHA256,
     loginEmail: e.LOGIN_EMAIL_MODE === 'console' ? { mode: 'console' } : {
       mode: 'cloudflare',
       accountId: e.CLOUDFLARE_ACCOUNT_ID,

@@ -19,6 +19,7 @@ import { ServerManager } from './manager.js';
 import { PlayersService } from './players.js';
 import { authRoutes } from './routes/auth.js';
 import { fileRoutes } from './routes/files.js';
+import { mcpRoutes } from './routes/mcp.js';
 import { optionRoutes } from './routes/options.js';
 import { playerRoutes } from './routes/players.js';
 import { serverRoutes } from './routes/server.js';
@@ -122,6 +123,7 @@ export async function buildApp(config: Config, deps: { versions?: VersionService
   await optionRoutes(app, ctx);
   await fileRoutes(app, ctx);
   await playerRoutes(app, ctx);
+  await mcpRoutes(app, ctx);
 
   // The built web app, with a fallback to index.html so client side routes work on reload.
   const here = path.dirname(fileURLToPath(import.meta.url));

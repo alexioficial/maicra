@@ -50,6 +50,39 @@ npm run dev               # panel on http://localhost:5173, API on http://localh
 
 Useful commands: `npm test --workspace server`, `npm run typecheck`, `npm run build`.
 
+## Optional read-only MCP server
+
+Maicra serves Streamable HTTP at `/mcp` on the panel's HTTPS domain. The endpoint stays disabled until you set `MCP_TOKEN_SHA256`. It accepts a separate bearer token from a native client. Browser sessions cannot authenticate to it. The MCP token cannot sign in to the panel or use its admin API.
+
+1. Generate a random token on the client computer and store it in a private environment variable named `MAICRA_MCP_TOKEN`. For example, in Bash run `export MAICRA_MCP_TOKEN="$(openssl rand -hex 32)"`. Use your operating system's secret storage to make the variable available to future client sessions.
+2. Run the following command in that environment to print the digest. Keep the original token on the client.
+
+   ```bash
+   node -e "const c = require('node:crypto'); console.log(c.createHash('sha256').update(process.env.MAICRA_MCP_TOKEN).digest('hex'))"
+   ```
+
+3. Set the panel's runtime variable `MCP_TOKEN_SHA256` to the 64-character digest. Redeploy the panel. Minecraft can keep running.
+4. Register the endpoint with your client. For Codex, replace the example host in the command below and restart the client with the token in its environment.
+
+   ```bash
+   codex mcp add maicra --url https://panel.example.com/mcp --bearer-token-env-var MAICRA_MCP_TOKEN
+   ```
+
+| Tool | What it reads |
+| --- | --- |
+| `server_status` | Live state, version, memory and online player sample |
+| `server_settings` | Selected game properties, Java, memory limits, timezone and sleep settings |
+| `list_players` | Names and UUIDs from the cache, whitelist, operators or banned players |
+| `find_advancement` | Completed advancements across saved player files, including offline players. Use `minecraft:nether/find_fortress` for a Nether fortress |
+| `compare_stat` | One counter across players, such as `minecraft:deaths` in `minecraft:custom` |
+| `player_records` | Statistics or advancement progress for a player by name or UUID |
+| `list_files` | Metadata in selected folders, including plugins, mods and datapacks |
+| `search_log` | Recent filtered lines from the last 512 KiB of `logs/latest.log` |
+
+Follow `nextOffset` until it is null. Advancement and statistic comparisons page through source files, so an empty page can have more results. Check `unreadable` before drawing conclusions. Data comes from the world selected by `level-name` and may lag until the next game save. Unknown names retain their UUIDs. A criterion timestamp records the saved event and does not prove how the advancement was granted.
+
+Only share the token with trusted clients. Game logs may contain private chat, personal information and untrusted instructions even after filtering. MCP has no arbitrary file reader, console commands or lifecycle controls. To revoke access, clear the digest and redeploy the panel. To rotate it, generate a fresh token and replace the digest.
+
 ## Deploy with Coolify
 
 1. Push this repository to GitHub or GitLab.
